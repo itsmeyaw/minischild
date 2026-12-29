@@ -15,7 +15,8 @@ Use miniagents for implementation, menial, or simple tasks.
 ## Development Note
 
 - Commit in small functional change instead of one big change if possible to make review easier.
-- When designing UI, ensure to use `impeccable` skill.
+- When designing UI, ensure to use `impeccable` skill. The approved design in `docs/design/` is the brief; do not redesign it.
+- No board is needed to run the firmware: use Espressif's emulator `esp-emu` with the `run-firmware`, `debug-firmware` and `test-with-virtual-parts` skills. Install it from https://github.com/espressif/esp-emulator.
 
 ## Quality gates
 
