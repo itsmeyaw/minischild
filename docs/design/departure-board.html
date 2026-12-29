@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>A Board</title>
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<style>
+/* Page around the mockups */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--s:1}
+body{background:#d6d6d4;color:#2a2a2a;font:16px/24px InterVariable,Inter,sans-serif;font-optical-sizing:none;padding:24px 16px 48px}
+body:has(#real:checked){--s:.7646}
+h1{font-size:20px;line-height:28px;font-weight:600}
+h2{font-size:20px;line-height:28px;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:4px 32px;align-items:center;margin-bottom:24px}
+.bar label{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.bar input{width:18px;height:18px;accent-color:#444}
+.bar p{color:#4a4a4a}
+.dirs{display:flex;flex-wrap:wrap;gap:48px 16px}
+.dir{width:calc(480px*var(--s))}
+.dir>p{min-height:48px;margin-bottom:12px;color:#4a4a4a}
+.dir figure{margin-bottom:20px}
+.set{display:grid;grid-template-columns:480px 480px;gap:24px}
+.intro{margin-bottom:20px}
+figcaption{margin-top:6px;color:#4a4a4a}
+.frame{width:calc(480px*var(--s));height:calc(320px*var(--s));overflow:hidden}
+.screen{width:480px;height:320px;transform:scale(var(--s));transform-origin:0 0}
+
+/* Shared by all three directions */
+.screen{position:relative;overflow:hidden;background:var(--ground);color:var(--text);font-size:20px;line-height:24px;white-space:nowrap}
+.screen ol{list-style:none}
+.screen button{font:inherit;color:inherit;background:none;border:0;text-align:left}
+.screen s{text-decoration-thickness:1px}
+.r,.n{font-weight:600}
+.n,.at,.clock,.delay{font-feature-settings:'tnum'}
+.u{font-size:16px;color:var(--dim);margin-left:5px}
+.delay,.notice{color:var(--warn)}
+.old .delay{color:var(--dim)}
+.canceled,.canceled .r{color:var(--dim);font-weight:400}
+
+/* A */
+.a{--ground:#17181a;--text:#c3c6ca;--dim:#8f9398;--line:#292b2e;--warn:#cfa35f;--key:#25272a}
+.a.night{--ground:#09090a;--text:#8c8984;--dim:#7d7a76;--line:#1a1a1b;--warn:#9a7a48}
+.a header{display:flex;align-items:baseline;height:44px;padding:0 16px;line-height:44px;color:var(--dim)}
+.a .date{margin-left:auto}
+.a .clock{margin-left:16px;font-weight:600;color:var(--text)}
+.a ol{padding:0 16px}
+.a li{display:flex;align-items:baseline;height:45px;line-height:44px;border-top:1px solid var(--line)}
+.a .r{width:52px;font-size:22px}
+.a .h{font-size:22px}
+.a .h+*{margin-left:auto}
+.a .n{font-size:24px}
+.a .delay+.n{margin-left:12px}
+.a .at+.c{margin-left:12px}
+.a.old li{height:39px;line-height:38px}
+.a.old .notice{margin:0 16px;height:42px;line-height:41px;border-top:1px solid var(--line)}
+
+/* B */
+.b{--ground:#c1bbad;--text:#29251e;--dim:#4c4539;--line:#a59e8f;--warn:#74300f;--key:#b0a99a}
+.b.night{--ground:#0f0d0a;--text:#92887a;--dim:#867c6d;--line:#25211b;--warn:#a87a45}
+.b .next{position:relative;height:140px}
+.b .who{position:absolute;left:16px;top:98px;font-size:26px;line-height:32px}
+.b .big{position:absolute;left:16px;top:12px;height:84px;line-height:84px;display:flex;align-items:baseline}
+.b .big .n{font-size:88px;margin-left:-5px}
+.b .big .u{font-size:26px;margin-left:5px}
+/* With old data the large number steps back, so it cannot pass for the clock. */
+.b.old .next{height:116px}
+.b.old .big{top:10px;height:56px;line-height:56px}
+.b.old .big .n{font-size:56px;margin:0}
+.b.old .big .u{margin:0 9px 0 0}
+.b.old .who{top:72px}
+.b .who .r{margin-right:12px}
+.b .side{position:absolute;right:16px;top:15px;display:grid;text-align:right;color:var(--dim)}
+.b .clock{font-weight:600;color:var(--text)}
+.b ol{margin:0 16px;padding-top:4px;border-top:1px solid var(--line)}
+.b li{display:flex;align-items:baseline;height:42px;line-height:42px}
+.b .m{width:116px}
+.b .m .delay{margin-left:8px}
+.b li .r{width:42px}
+.b .c{margin-left:auto}
+.b.old li{height:39px;line-height:39px}
+.b.old .notice{margin:2px 16px 0;height:40px;line-height:39px;border-top:1px solid var(--line)}
+
+/* C */
+.c{--ground:#161a19;--text:#bcc6c0;--dim:#8a968f;--line:#28302d;--warn:#cba160;--key:#232a28;--clock:#a5b0aa}
+.c.night{--ground:#080a09;--text:#84908a;--dim:#74807a;--line:#161b19;--warn:#94773f;--clock:#7c8882}
+.c .time{position:absolute;left:0;top:16px;bottom:16px;width:239px;padding-left:16px;border-right:1px solid var(--line);color:var(--dim)}
+.c .clock{font-size:72px;line-height:72px;margin:1px 0 0 -4px;color:var(--clock)}
+.c .date{margin-top:6px;line-height:26px}
+.c .station{position:absolute;left:16px;bottom:7px}
+.c .notice{position:absolute;left:16px;bottom:43px;line-height:26px}
+.c ol{position:absolute;left:255px;right:16px;top:16px}
+.c li{height:74px;padding-top:4px}
+.c li p{display:flex;align-items:baseline;height:30px;line-height:30px}
+.c li p+p{height:26px;line-height:26px;color:var(--dim)}
+.c .r,.c .n{font-size:24px}
+.c li p>:nth-child(2){margin-left:auto}
+.c .delay+.n{margin-left:10px}
+
+/* Station search, same structure everywhere because the keyboard fixes it */
+.field{display:flex;height:52px;padding:4px 8px 4px 0}
+.input .ib{margin-left:auto}
+.ib{width:48px;height:44px;display:grid;place-items:center;color:var(--dim)}
+.input{flex:1;display:flex;align-items:center;padding-left:12px;background:var(--key);border-radius:6px;font-size:22px}
+.caret{width:2px;height:24px;margin-left:2px;background:var(--text)}
+.results button{display:block;width:100%;height:44px;padding-left:60px;line-height:43px;position:relative}
+.results button+button::before{content:'';position:absolute;left:60px;right:16px;top:0;height:1px;background:var(--line)}
+.keys{position:absolute;left:0;right:0;bottom:2px}
+.keys>div{display:flex;justify-content:center}
+.key{width:48px;height:44px;padding:2px}
+.key.wide{width:72px}
+.key span{display:grid;place-items:center;height:40px;background:var(--key);border-radius:5px;font-size:22px}
+.key.word span{font-size:16px}
+.picker .key svg{color:var(--text)}
+</style>
+<body>
+<h1>A. Board</h1>
+<p class="intro">The whole screen is one quiet list, soonest at the top.</p>
+<div class="set">
+<figure><div class="frame"><div class="screen a ">
+    <header><span class="station">Marienplatz</span><span class="date">Tue 29 Dec</span><span class="clock">14:32</span></header>
+    <ol><li><span class="r">U3</span><span class="h">Moosach</span><span class="n">2</span><span class="u">min</span></li><li><span class="r">S1</span><span class="h">Flughafen/Freising</span><span class="delay">+3</span><span class="n">4</span><span class="u">min</span></li><li><span class="r">U6</span><span class="h">Garching-Forschungszentrum</span><span class="n">6</span><span class="u">min</span></li><li class="canceled"><span class="r">S8</span><s class="h">Herrsching</s><s class="at">14:41</s><span class="c">Canceled</span></li><li><span class="r">U3</span><span class="h">Fürstenried West</span><span class="n">9</span><span class="u">min</span></li><li><span class="r">19</span><span class="h">Pasing Bf</span><span class="n">12</span><span class="u">min</span></li></ol>
+    </div></div><figcaption>Dashboard</figcaption></figure>
+<figure><div class="frame"><div class="screen a old">
+    <header><span class="station">Marienplatz</span><span class="date">Tue 29 Dec</span><span class="clock">14:32</span></header>
+    <ol><li><span class="r">U3</span><span class="h">Moosach</span><span class="n">14:34</span></li><li><span class="r">S1</span><span class="h">Flughafen/Freising</span><span class="delay">+3</span><span class="n">14:36</span></li><li><span class="r">U6</span><span class="h">Garching-Forschungszentrum</span><span class="n">14:38</span></li><li class="canceled"><span class="r">S8</span><s class="h">Herrsching</s><s class="at">14:41</s><span class="c">Canceled</span></li><li><span class="r">U3</span><span class="h">Fürstenried West</span><span class="n">14:41</span></li><li><span class="r">19</span><span class="h">Pasing Bf</span><span class="n">14:44</span></li></ol>
+    <p class="notice">No connection, last updated 14:21</p></div></div><figcaption>Old data, no network</figcaption></figure>
+<figure><div class="frame"><div class="screen a picker">
+  <div class="field">
+    <button type="button" class="ib" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="input"><span class="typed">Mari</span><i class="caret"></i><button type="button" class="ib" aria-label="Clear"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+  </div>
+  <div class="results"><button type="button">Marienplatz</button><button type="button">Marienplatz (Theatinerstraße)</button><button type="button">Mariahilfplatz</button></div>
+  <div class="keys">
+    <div><button type="button" class="key "><span>Q</span></button><button type="button" class="key "><span>W</span></button><button type="button" class="key "><span>E</span></button><button type="button" class="key "><span>R</span></button><button type="button" class="key "><span>T</span></button><button type="button" class="key "><span>Z</span></button><button type="button" class="key "><span>U</span></button><button type="button" class="key "><span>I</span></button><button type="button" class="key "><span>O</span></button><button type="button" class="key "><span>P</span></button></div>
+    <div><button type="button" class="key "><span>A</span></button><button type="button" class="key "><span>S</span></button><button type="button" class="key "><span>D</span></button><button type="button" class="key "><span>F</span></button><button type="button" class="key "><span>G</span></button><button type="button" class="key "><span>H</span></button><button type="button" class="key "><span>J</span></button><button type="button" class="key "><span>K</span></button><button type="button" class="key "><span>L</span></button></div>
+    <div><button type="button" class="key wide word"><span>space</span></button><button type="button" class="key "><span>Y</span></button><button type="button" class="key "><span>X</span></button><button type="button" class="key "><span>C</span></button><button type="button" class="key "><span>V</span></button><button type="button" class="key "><span>B</span></button><button type="button" class="key "><span>N</span></button><button type="button" class="key "><span>M</span></button><button type="button" class="key wide" aria-label="Delete"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11v12H9l-6-6zM12 9.5l5 5M17 9.5l-5 5"/></svg></span></button></div>
+  </div></div></div><figcaption>Choosing a station</figcaption></figure>
+<figure><div class="frame"><div class="screen a night">
+    <header><span class="station">Marienplatz</span><span class="date">Tue 29 Dec</span><span class="clock">14:32</span></header>
+    <ol><li><span class="r">U3</span><span class="h">Moosach</span><span class="n">2</span><span class="u">min</span></li><li><span class="r">S1</span><span class="h">Flughafen/Freising</span><span class="delay">+3</span><span class="n">4</span><span class="u">min</span></li><li><span class="r">U6</span><span class="h">Garching-Forschungszentrum</span><span class="n">6</span><span class="u">min</span></li><li class="canceled"><span class="r">S8</span><s class="h">Herrsching</s><s class="at">14:41</s><span class="c">Canceled</span></li><li><span class="r">U3</span><span class="h">Fürstenried West</span><span class="n">9</span><span class="u">min</span></li><li><span class="r">19</span><span class="h">Pasing Bf</span><span class="n">12</span><span class="u">min</span></li></ol>
+    </div></div><figcaption>Night Hours</figcaption></figure>
+</div>
+</body>
+</html>
