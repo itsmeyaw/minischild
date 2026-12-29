@@ -41,6 +41,16 @@ The firmware is a PlatformIO project in `firmware/`; run every `pio` command bel
    pio test -e native
    ```
 
+### Checks
+
+Turn on the commit hook once per clone. It needs `pipx` and Node.js, and stops a commit whose firmware fails the lint or the native tests:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Run the lint yourself with `firmware/scripts/lint.sh`. [OpenCode](https://opencode.ai) runs it on every file an agent writes (`.opencode/`), and CI runs it on every pull request.
+
 ### Picking the view and provider
 
 The build environment picks the board; the view (display) and provider (data source) are picked independently, defaulting to `custom_view` / `custom_provider` in `firmware/platformio.ini` (Waveshare 2.9" e-paper + MVV):

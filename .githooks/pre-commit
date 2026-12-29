@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stops a commit whose firmware fails the lint or the tests.
+# shortcut: checks the files on disk, not the staged version, use `git stash -k` if that matters.
+git diff --cached --quiet -- firmware && exit 0
+# Git points these at the outer repository, which confuses git calls inside the checks.
+unset GIT_DIR GIT_INDEX_FILE GIT_PREFIX
+cd firmware || exit 1
+scripts/lint.sh && pio test -e native
