@@ -4,7 +4,6 @@
 #include <ctime>
 #include <optional>
 
-#include "ble/settings_service.h"
 #include "board/board_controller.h"
 #include "board/clock.h"
 #include "board/connection_watchdog.h"
@@ -12,8 +11,6 @@
 #include "settings/nvs_settings_backend.h"
 #include "settings/settings_store.h"
 #include "setup.h"
-
-static_assert(BLE_PASSKEY <= 999999, "BLE_PASSKEY must have at most 6 digits");
 
 namespace {
 bool connectWifi(const std::string& ssid, const std::string& password) {
@@ -40,53 +37,29 @@ class SystemClock : public Clock {
 
 SystemClock systemClock;
 NvsSettingsBackend settingsBackend;
-std::optional<SettingsStore> settingsStore;
 std::optional<BoardController> controller;
-std::optional<BleSettingsService> bleService;
 ConnectionWatchdog watchdog;
 uint32_t lowestMinFreeHeap = UINT32_MAX;
-Settings runningSettings;
 }  // namespace
 
 void setup() {
   Serial.begin(115200);
-  settingsStore.emplace(
+  Serial.printf("Minischild firmware %s\n", FIRMWARE_VERSION);
+  SettingsStore settingsStore(
       settingsBackend,
       Settings{{STATION_ID, ROUTE_DIRECTION_IDS, PLATFORMS}, WIFI_SSID, WIFI_PASSWORD});
-  runningSettings = settingsStore->load();
-  // Before WiFi, so a Device with the wrong WiFi can still be reconfigured over BLE.
-  bleService.emplace(*settingsStore, encodeInfo(PROVIDER_NAME, FIRMWARE_VERSION), BLE_PASSKEY);
-  bleService->begin();
+  const Settings settings = settingsStore.load();
   BoardView& view = setupBoardView();
-  DepartureProvider& provider = setupDepartureProvider(runningSettings.boardSelection);
+  DepartureProvider& provider = setupDepartureProvider(settings.boardSelection);
   // Both run even on failure: the watchdog retries WiFi and SNTP keeps polling, so fetches recover.
-  if (!connectWifi(runningSettings.wifiSsid, runningSettings.wifiPassword)) {
+  if (!connectWifi(settings.wifiSsid, settings.wifiPassword)) {
     Serial.println("WiFi connect failed");
   }
   if (!syncClock()) Serial.println("Clock sync failed");
-  controller.emplace(provider, view, systemClock, runningSettings.boardSelection.platforms);
+  controller.emplace(provider, view, systemClock, settings.boardSelection.platforms);
 }
 
 void loop() {
-  // Runs between ticks, so no fetch's TLS buffers are live while the new settings are allocated.
-  if (bleService->takeSettingsSaved()) {
-    const Settings saved = settingsStore->load();
-    switch (settingsChange(runningSettings, saved)) {
-      case SettingsChange::Wifi:
-        Serial.println("Restarting to join the new WiFi");
-        // Lets the write response reach the phone before the link drops.
-        delay(500);
-        ESP.restart();
-        break;
-      case SettingsChange::BoardSelection:
-        Serial.println("Applying the new Board Selection");
-        controller->select(saved.boardSelection);
-        runningSettings = saved;
-        break;
-      case SettingsChange::None:
-        break;
-    }
-  }
   // The core's auto-reconnect gives up after some disconnect reasons, so retry here too.
   switch (watchdog.check(WiFi.status() == WL_CONNECTED, millis())) {
     case WatchdogAction::Reconnect:
@@ -106,7 +79,6 @@ void loop() {
                   static_cast<unsigned>(ESP.getFreeHeap()),
                   static_cast<unsigned>(ESP.getMaxAllocHeap()));
   }
-  // BLE shares the heap with TLS; a new low tells whether the budget in ADR 0006 holds.
   const uint32_t minFreeHeap = ESP.getMinFreeHeap();
   if (minFreeHeap < lowestMinFreeHeap) {
     lowestMinFreeHeap = minFreeHeap;

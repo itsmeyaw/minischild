@@ -20,8 +20,6 @@ struct SettingsError {
 
 using SettingsResult = std::variant<Settings, SettingsError>;
 
-enum class Password { Omit, Include };
-
 namespace settings_codec {
 
 inline bool readStrings(JsonVariantConst value, std::vector<std::string>& out) {
@@ -77,20 +75,13 @@ inline SettingsResult decodeSettings(std::string_view json, const Settings& stor
   return settings;
 }
 
-inline std::string encodeSettings(const Settings& settings, Password password = Password::Omit) {
+inline std::string encodeSettings(const Settings& settings) {
   JsonDocument doc;
   doc["stationId"] = settings.boardSelection.stationId;
   settings_codec::writeStrings(doc["routeDirectionIds"].to<JsonArray>(),
                                settings.boardSelection.routeDirectionIds);
   settings_codec::writeStrings(doc["platforms"].to<JsonArray>(), settings.boardSelection.platforms);
   doc["wifiSsid"] = settings.wifiSsid;
-  if (password == Password::Include) doc["wifiPassword"] = settings.wifiPassword;
-  return settings_codec::serialize(doc);
-}
-
-inline std::string encodeInfo(const std::string& provider, const std::string& firmware) {
-  JsonDocument doc;
-  doc["provider"] = provider;
-  doc["firmware"] = firmware;
+  doc["wifiPassword"] = settings.wifiPassword;
   return settings_codec::serialize(doc);
 }

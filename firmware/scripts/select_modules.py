@@ -1,6 +1,6 @@
 # Builds everything under src/ except the view and provider folders, plus the picked ones.
 # The VIEW and PROVIDER environment variables override custom_view and custom_provider in
-# platformio.ini. Also defines PROVIDER_NAME and FIRMWARE_VERSION for the BLE info characteristic.
+# platformio.ini. Also defines FIRMWARE_VERSION from git describe.
 import os
 import subprocess
 import sys
@@ -11,7 +11,7 @@ Import("env")
 def firmware_version(project_dir):
     try:
         return subprocess.check_output(
-            ["git", "describe", "--tags", "--always", "--dirty"],
+            ["git", "describe", "--tags", "--match", "v*", "--always", "--dirty"],
             cwd=project_dir,
             stderr=subprocess.DEVNULL,
             universal_newlines=True,
@@ -41,12 +41,7 @@ print(
     "Building view=%(view)s provider=%(provider)s firmware=%(version)s"
     % dict(selected, version=version)
 )
-env.Append(
-    CPPDEFINES=[
-        ("PROVIDER_NAME", env.StringifyMacro(selected["provider"])),
-        ("FIRMWARE_VERSION", env.StringifyMacro(version)),
-    ]
-)
+env.Append(CPPDEFINES=[("FIRMWARE_VERSION", env.StringifyMacro(version))])
 env.Replace(
     SRC_FILTER=[
         "+<*>",
