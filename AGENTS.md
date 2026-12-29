@@ -8,8 +8,8 @@ Use miniagents for implementation, menial, or simple tasks.
 2. Create GitHub stack using skill `gh-stack`.
 3. Perform the implementation using miniagents with `tdd` skill.
 4. Run `firmware/scripts/lint.sh` and `pio test -e native`; both must pass. See [Quality gates](#quality-gates).
-5. Review the implementation using miniagents with skill `code-review` and following the `CODING_STANDARDS.md`.
-6. Commit and sync the stack. Use `pr` skill top create the proper PR content.
+5. Review the implementation using mini agents (latest light model such as gpt luna or claude haiku) with skill `code-review` and following the `CODING_STANDARDS.md`.
+6. Commit with `caveman-commit` skill and sync the stack. Use `pr` skill top create the proper PR content.
 7. Update all related tickets with comments.
 
 ## Development Note
