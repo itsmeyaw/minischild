@@ -12,7 +12,7 @@ const writtenPaths = ({ path, patchText }) =>
 const lint = (firmware, file) =>
   new Promise((done) => {
     execFile("scripts/lint.sh", [file], { cwd: firmware, timeout: 120_000 }, (error, stdout, stderr) =>
-      done(error ? `${stdout}${stderr}`.trim() : ""),
+      done(error ? `${stdout}${stderr}`.trim() || `The lint did not run: ${error.message}` : ""),
     )
   })
 
