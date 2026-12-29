@@ -1,0 +1,10 @@
+-xc++
+-std=c++17
+-Wall
+-Wextra
+-Iinclude
+-isystem
+.pio/libdeps/native/ArduinoJson/src
+-isystem
+.pio/libdeps/native/Unity/src
+-DBLE_PROTOCOL_DIR=""

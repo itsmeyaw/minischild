@@ -9,17 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  format:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: firmware
-    steps:
-      - uses: actions/checkout@v7
-      # Pinned: clang-format output changes between major versions.
-      - name: Check formatting
-        run: git ls-files '*.cpp' '*.h' | xargs pipx run --spec clang-format==22.1.8 clang-format --dry-run --Werror
-
   build-and-test:
     runs-on: ubuntu-latest
     defaults:
@@ -38,6 +27,8 @@ jobs:
           python-version: '3.14'
       - name: Install PlatformIO Core
         run: pip install --upgrade platformio
+      - name: Lint
+        run: scripts/lint.sh
       - name: Run native tests
         run: pio test -e native
       - name: Build firmware
