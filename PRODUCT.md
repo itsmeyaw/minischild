@@ -8,7 +8,7 @@ ESP32-S3 touchscreen Device, set up on its own screen.
 
 ## Users
 
-Hobbyist owners who build and flash their own Minischild Device for personal use (home, desk). They set up the Device once on its touchscreen: WiFi, and the Station, Route Directions and Platforms to show, and revisit it when moving, changing commute, or changing WiFi. The Device is what they look at every day.
+Owners are the maintainer and friends who are given a Device; they set it up on its touchscreen without a computer or instructions. They set up the Device once: WiFi, and the Station, Route Directions and Platforms to show, and revisit it when moving, changing commute, or changing WiFi. The Device is what they look at every day.
 
 ## Product Purpose
 
@@ -27,8 +27,8 @@ The Device does the Station, Route Direction and Platform lookup against the pro
 
 - Terminology follows `GLOSSARY.md`: Station, Route, Route Direction, Headsign, Platform, Departure, Board Selection, Device. Avoid "line", "stop", "config", "settings", "filter" for Board Selection.
 - An empty list of Route Directions or Platforms means "show all".
-- Station search and platform filtering are provider-driven (MVV first; see ADRs 0001, 0007), so the Device depends on the provider's endpoints, which send no CORS headers.
-- Personal-use scale; no multi-user, sharing or account features.
+- Station search and platform filtering are provider-driven (MVV first; see ADRs 0001, 0007), so the Device depends on the provider's endpoints.
+- Personal-use scale: a handful of Devices, no accounts, no multi-user features.
 
 ## Evidence on Hand
 
