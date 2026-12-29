@@ -1,0 +1,20 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": {
+    // The built-in one looks for .clang-format at the repo root; ours is in firmware/.
+    "clang-format": { "command": ["clang-format", "-i", "$FILE"], "extensions": [".cpp", ".h"] },
+  },
+  // Agents fix the code, not the rules: changing a rule needs a person's approval.
+  "permissions": [
+    { "action": "edit", "resource": "*.clang-tidy", "effect": "ask" },
+    { "action": "edit", "resource": "*firmware/ruff.toml", "effect": "ask" },
+    { "action": "edit", "resource": "*firmware/scripts/lint.sh", "effect": "ask" },
+    { "action": "edit", "resource": "*.githooks/*", "effect": "ask" },
+    { "action": "edit", "resource": "*.opencode/*", "effect": "ask" },
+  ],
+  "policies": [
+    { "action": "tool.use", "resource": "shell:git commit *--no-verify*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git commit -n *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git commit * -n *", "effect": "deny" },
+  ],
+}
