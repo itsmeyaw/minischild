@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": {
+    // The same version as firmware/scripts/lint.sh, so the two never disagree.
+    "clang-format": {
+      "command": ["pipx", "run", "--quiet", "--spec", "clang-format==22.1.8", "clang-format", "-i", "$FILE"],
+      "extensions": [".cpp", ".h"],
+    },
+  },
+  // Agents fix the code, not the rules: changing a rule needs a person's approval.
+  "permissions": [
+    { "action": "edit", "resource": "*.clang-tidy", "effect": "ask" },
+    { "action": "edit", "resource": "*.clang-format", "effect": "ask" },
+    { "action": "edit", "resource": "*firmware/compile_flags.txt", "effect": "ask" },
+    { "action": "edit", "resource": "*firmware/ruff.toml", "effect": "ask" },
+    { "action": "edit", "resource": "*firmware/scripts/lint.sh", "effect": "ask" },
+    { "action": "edit", "resource": "*.githooks/*", "effect": "ask" },
+    { "action": "edit", "resource": "*.opencode/*", "effect": "ask" },
+  ],
+  "policies": [
+    { "action": "tool.use", "resource": "shell:git commit *--no-verify*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git commit -n*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git commit * -n*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git -c core.hooksPath*", "effect": "deny" },
+  ],
+}

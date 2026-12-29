@@ -7,7 +7,7 @@ Use miniagents for implementation, menial, or simple tasks.
 1. Create a git worktree inside .worktrees/ and ensure the directory is gitignored.
 2. Create GitHub stack using skill `gh-stack`.
 3. Perform the implementation using miniagents with `tdd` skill.
-4. Format and lint.
+4. Run `firmware/scripts/lint.sh` and `pio test -e native`; both must pass. See [Quality gates](#quality-gates).
 5. Review the implementation using miniagents with skill `code-review` and following the `CODING_STANDARDS.md`.
 6. Commit and sync the stack. Use `pr` skill top create the proper PR content.
 7. Update all related tickets with comments.
@@ -16,6 +16,13 @@ Use miniagents for implementation, menial, or simple tasks.
 
 - Commit in small functional change instead of one big change if possible to make review easier.
 - When designing UI, ensure to use `impeccable` skill.
+
+## Quality gates
+
+- Lint findings show up in the result of each edit. Fix them before the next step, and fix the code, not the rule: loosening a rule or skipping the commit hook needs the user's approval.
+- The commit hook runs the lint and the native tests. CI runs them again and builds the firmware.
+- If `git config core.hooksPath` does not print `.githooks`, run `git config core.hooksPath .githooks`.
+- Do not call work done on the strength of a passing lint alone: say which behaviour a test covers and what you did not check.
 
 ## Agent skills
 
