@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.." || exit 1
 # The clang-tidy wheel does not find the macOS SDK on its own.
 [ "$(uname)" != Darwin ] || SDKROOT=$(xcrun --show-sdk-path) && export SDKROOT
 
-files=${*:-$(git ls-files '*.cpp' '*.h')}
+files=${*:-$(git ls-files '*.cpp' '*.h')} || exit 1
 run='pipx run --quiet --spec'
 status=0
 

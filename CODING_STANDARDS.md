@@ -36,7 +36,7 @@
 
 - Formatting: clang-format for C++, ruff for Python.
 - Functions: at most 60 lines, 5 parameters and a cognitive complexity of 15.
-- Names: `CamelCase` types, `camelBack` functions and variables, `kName` constants, `name_` private members.
+- Names: `CamelCase` types, `camelBack` functions and variables, `name_` private members. Constants may also be `kName`.
 - No copied code in `src/` and `include/` (60 tokens or more).
 - No compiler warnings and no findings from the checks in `firmware/.clang-tidy`.
 - A suppression names one check and gives the reason: `// NOLINT(check-name): reason`.
