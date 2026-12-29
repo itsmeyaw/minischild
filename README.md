@@ -8,6 +8,8 @@ A small always-on display that shows the upcoming public transport departures at
 
 Minischild runs on an ESP32 and renders a live departure board on an e-paper display. It fetches realtime data from a transit provider (MVV out of the box), shapes it into a GTFS Realtime-like model, and lets any display implementation render it.
 
+The last version with the Companion App and Bluetooth is tagged `companion-app-final`.
+
 ## Requirements
 
 - [PlatformIO](https://platformio.org/) (CLI or the VS Code extension)
@@ -24,11 +26,9 @@ The firmware is a PlatformIO project in `firmware/`; run every `pio` command bel
 
 1. Copy `firmware/include/config.example.h` to `firmware/include/config.h`, then fill in:
    - WiFi SSID and password
-   - the BLE passkey, which you enter when pairing a phone (see [Changing settings over BLE](#changing-settings-over-ble))
    - the Station ID and, optionally, the Route Direction IDs and Platforms to show (leave a list empty to show everything of that kind)
    - the e-paper pin wiring, if it differs from the default
 
-   Settings written over BLE (see [`docs/ble-protocol.md`](docs/ble-protocol.md)) are stored on the Device and override the WiFi and Board Selection values in `config.h`.
 2. Flash the board:
 
    ```sh
@@ -63,10 +63,6 @@ VIEW=epaper_42 PROVIDER=gtfs pio run -e esp32dev   # swap both
 
 A name is a folder under `firmware/src/view/` or `firmware/src/provider/`; a name with no matching folder stops the build and lists the available ones. Put any settings the chosen view or provider needs in `config.h`.
 
-### Changing settings over BLE
-
-The Device advertises as `Minischild-XXXX` at all times. Pair with a generic BLE tool such as nRF Connect, entering `BLE_PASSKEY` from `config.h`. Read and write the `settings` characteristic as JSON as described in [`docs/ble-protocol.md`](docs/ble-protocol.md). A valid write is saved; a WiFi change restarts the Device, any other change applies on the spot. The serial log prints the minimum free heap whenever it reaches a new low.
-
 ## Extending
 
 > [!IMPORTANT]
@@ -96,7 +92,6 @@ firmware/src/view/<name>/         one BoardView implementation per supported dis
 firmware/src/provider/<name>/     one DepartureProvider implementation per data source
 firmware/test/                    native Unity tests, one folder per unit under test
 firmware/scripts/                 build scripts (view and provider selection)
-app/                              Flutter Companion App (see app/README.md)
 docs/adr/                         architecture decisions, shared by every folder
 GLOSSARY.md                       domain language, shared by every folder
 ```
@@ -104,8 +99,6 @@ GLOSSARY.md                       domain language, shared by every folder
 ## Further reading
 
 - [`GLOSSARY.md`](GLOSSARY.md) — domain language used throughout the codebase
-- [`docs/ble-protocol.md`](docs/ble-protocol.md) — the BLE contract between the Device and the Companion App
-- [`app/README.md`](app/README.md) — the Companion App: running, checks and sideloading
 - Each provider's `README.md` inside [`firmware/include/provider/`](firmware/include/provider)
 - [`CODING_STANDARDS.md`](CODING_STANDARDS.md) — principles the code follows
 - [`docs/adr/`](docs/adr) — why the view/provider split and the GTFS-shaped model exist
