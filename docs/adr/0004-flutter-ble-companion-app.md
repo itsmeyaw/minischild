@@ -1,5 +1,7 @@
 # Companion App is a native Flutter app talking BLE
 
+**Superseded by ADR 0010.**
+
 The Board Selection and WiFi credentials are set from a phone through a Flutter app (iOS first, Android too) that connects to the Device over BLE GATT using `universal_ble`. The app looks up Stations, Route Directions and Platforms from the provider itself and sends only the chosen IDs to the Device, which keeps the firmware free of search code and TLS traffic while BLE is busy.
 
 ## Considered Options

@@ -1,5 +1,7 @@
 # BLE is always on and protected by a static passkey from config.h
 
+**Superseded by ADR 0010.**
+
 The Device advertises its BLE configuration service at all times, using NimBLE-Arduino. Its characteristics require an encrypted, authenticated link, paired with a 6-digit static passkey set as `BLE_PASSKEY` in `config.h`. Up to 3 bonded phones are kept. LE Secure Connections encrypts the link, so the WiFi password cannot be sniffed. The passkey is numeric only, because BLE pairing allows nothing else.
 
 ## Considered Options
