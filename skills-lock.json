@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "skills": {
     "ask-matt": {
       "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18",
@@ -139,11 +140,12 @@
       "sourceType": "github"
     },
     "debug-firmware": {
-      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
-      "computedHash": "db4a4e40bcbb44f21bf1030ad65a2fdcb9776aa57b8f6132de4a7b9ca2499655",
-      "skillPath": "skills/debug-firmware/SKILL.md",
       "source": "espressif/esp-emulator",
-      "sourceType": "github"
+      "ref": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "sourceType": "github",
+      "skillPath": "skills/debug-firmware/SKILL.md",
+      "computedHash": "db4a4e40bcbb44f21bf1030ad65a2fdcb9776aa57b8f6132de4a7b9ca2499655"
     },
     "diagnosing-bugs": {
       "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18",
@@ -162,18 +164,20 @@
       "sourceType": "github"
     },
     "find-memory-leaks": {
-      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
-      "computedHash": "6eb857efa249f3e0d568297dd30a0355c003bdf6e21c1ae893e025664359faa1",
-      "skillPath": "skills/find-memory-leaks/SKILL.md",
       "source": "espressif/esp-emulator",
-      "sourceType": "github"
+      "ref": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "sourceType": "github",
+      "skillPath": "skills/find-memory-leaks/SKILL.md",
+      "computedHash": "6eb857efa249f3e0d568297dd30a0355c003bdf6e21c1ae893e025664359faa1"
     },
     "flash-and-efuse": {
-      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
-      "computedHash": "8f0dd6283e19d0af957a940defdc0559ec7cf1d7c743e53c4f830e16a8291835",
-      "skillPath": "skills/flash-and-efuse/SKILL.md",
       "source": "espressif/esp-emulator",
-      "sourceType": "github"
+      "ref": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "sourceType": "github",
+      "skillPath": "skills/flash-and-efuse/SKILL.md",
+      "computedHash": "8f0dd6283e19d0af957a940defdc0559ec7cf1d7c743e53c4f830e16a8291835"
     },
     "flutter-add-integration-test": {
       "computedHash": "ce8c06d4673db956810ffc2380e4c9305e068021eab72c0f3506dacdf0fa4027",
@@ -331,11 +335,12 @@
       "sourceType": "github"
     },
     "profile-firmware": {
-      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
-      "computedHash": "dd4a1c31518e4185d7fce84ef48018da31d6f6887b78934a30eb3936f7fffd8e",
-      "skillPath": "skills/profile-firmware/SKILL.md",
       "source": "espressif/esp-emulator",
-      "sourceType": "github"
+      "ref": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "sourceType": "github",
+      "skillPath": "skills/profile-firmware/SKILL.md",
+      "computedHash": "dd4a1c31518e4185d7fce84ef48018da31d6f6887b78934a30eb3936f7fffd8e"
     },
     "prototype": {
       "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18",
@@ -362,11 +367,12 @@
       "sourceType": "github"
     },
     "run-firmware": {
-      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
-      "computedHash": "c9094df13a576d73a85874fa03dfd73b7d856fda29b80328b0e3ff8eed981607",
-      "skillPath": "skills/run-firmware/SKILL.md",
       "source": "espressif/esp-emulator",
-      "sourceType": "github"
+      "ref": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "sourceType": "github",
+      "skillPath": "skills/run-firmware/SKILL.md",
+      "computedHash": "c9094df13a576d73a85874fa03dfd73b7d856fda29b80328b0e3ff8eed981607"
     },
     "setup-matt-pocock-skills": {
       "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18",
@@ -385,18 +391,20 @@
       "sourceType": "github"
     },
     "test-network-firmware": {
-      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
-      "computedHash": "f293cdbce8ceef440d7f73d117f15ac1b673948e7b23a913f32ebfbc8311b419",
-      "skillPath": "skills/test-network-firmware/SKILL.md",
       "source": "espressif/esp-emulator",
-      "sourceType": "github"
+      "ref": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "sourceType": "github",
+      "skillPath": "skills/test-network-firmware/SKILL.md",
+      "computedHash": "f293cdbce8ceef440d7f73d117f15ac1b673948e7b23a913f32ebfbc8311b419"
     },
     "test-with-virtual-parts": {
-      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
-      "computedHash": "56ee290415ec00e69a192ece6100f9ed63442715b896031d6e15bdcb1827abdc",
-      "skillPath": "skills/test-with-virtual-parts/SKILL.md",
       "source": "espressif/esp-emulator",
-      "sourceType": "github"
+      "ref": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "commit": "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08",
+      "sourceType": "github",
+      "skillPath": "skills/test-with-virtual-parts/SKILL.md",
+      "computedHash": "56ee290415ec00e69a192ece6100f9ed63442715b896031d6e15bdcb1827abdc"
     },
     "to-spec": {
       "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18",
@@ -438,6 +446,5 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     }
-  },
-  "version": 2
+  }
 }
