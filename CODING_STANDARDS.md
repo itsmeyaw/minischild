@@ -29,3 +29,14 @@
       Example: Define a dependency as a `Logger` interface instead of a concrete `ConsoleLogger` class.
   - Principle of Least Surprise: Code should behave predictably and conform to standard conventions to avoid astonishing the developer.
       Example: Ensure a method named `getUser()` only retrieves data and does not silently mutate database records.
+
+## Checked by tools
+
+`firmware/scripts/lint.sh` and the compiler enforce these, so a review does not need to:
+
+- Formatting: clang-format for C++, ruff for Python.
+- Functions: at most 60 lines, 5 parameters and a cognitive complexity of 15.
+- Names: `CamelCase` types, `camelBack` functions and variables, `kName` constants, `name_` private members.
+- No copied code in `src/` and `include/` (60 tokens or more).
+- No compiler warnings and no findings from the checks in `firmware/.clang-tidy`.
+- A suppression names one check and gives the reason: `// NOLINT(check-name): reason`.

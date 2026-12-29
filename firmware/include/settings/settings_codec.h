@@ -49,7 +49,7 @@ inline SettingsResult decodeSettings(std::string_view json, const Settings& stor
   if (json.size() > kMaxSettingsDocumentSize) return SettingsError{"settings over 512 bytes"};
   JsonDocument doc;
   if (deserializeJson(doc, json)) return SettingsError{"settings are not JSON"};
-  JsonObjectConst root = doc.as<JsonObjectConst>();
+  auto root = doc.as<JsonObjectConst>();
   if (root.isNull()) return SettingsError{"settings are not an object"};
 
   Settings settings;

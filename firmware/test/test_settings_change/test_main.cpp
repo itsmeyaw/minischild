@@ -50,7 +50,7 @@ void test_wifi_wins_over_a_board_selection_change() {
   TEST_ASSERT_TRUE(settingsChange(running(), saved) == SettingsChange::Wifi);
 }
 
-int main(int, char**) {
+int main() {
   UNITY_BEGIN();
   RUN_TEST(test_same_settings_change_nothing);
   RUN_TEST(test_new_station_changes_the_board_selection);

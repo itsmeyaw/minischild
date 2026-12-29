@@ -26,15 +26,21 @@ for kind, variable in (("view", "VIEW"), ("provider", "PROVIDER")):
     name = os.environ.get(variable) or env.GetProjectOption("custom_" + kind)
     kind_dir = os.path.join(src, kind)
     if not os.path.isdir(os.path.join(kind_dir, name)):
-        choices = sorted(d for d in os.listdir(kind_dir) if os.path.isdir(os.path.join(kind_dir, d)))
+        choices = sorted(
+            d for d in os.listdir(kind_dir) if os.path.isdir(os.path.join(kind_dir, d))
+        )
         sys.stderr.write(
-            "%s=%s: no src/%s/%s/ (available: %s)\n" % (variable, name, kind, name, ", ".join(choices))
+            "%s=%s: no src/%s/%s/ (available: %s)\n"
+            % (variable, name, kind, name, ", ".join(choices))
         )
         env.Exit(1)
     selected[kind] = name
 
 version = firmware_version(env.subst("$PROJECT_DIR"))
-print("Building view=%(view)s provider=%(provider)s firmware=%(version)s" % dict(selected, version=version))
+print(
+    "Building view=%(view)s provider=%(provider)s firmware=%(version)s"
+    % dict(selected, version=version)
+)
 env.Append(
     CPPDEFINES=[
         ("PROVIDER_NAME", env.StringifyMacro(selected["provider"])),

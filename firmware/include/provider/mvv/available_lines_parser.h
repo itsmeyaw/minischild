@@ -16,7 +16,7 @@ inline RouteDirectionsResult toRouteDirections(JsonObjectConst root) {
   std::vector<std::string> ids;
   for (JsonObjectConst line : root["lines"].as<JsonArrayConst>()) {
     const char* stateless = line["stateless"] | "";
-    if (*stateless) ids.push_back(stateless);
+    if (*stateless) ids.emplace_back(stateless);
   }
   return ids;
 }

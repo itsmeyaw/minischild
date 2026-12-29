@@ -1,0 +1,5 @@
+line-length = 100
+# PlatformIO injects these into its build scripts.
+builtins = ["Import", "env"]
+# The build scripts format with %, as PlatformIO's own do.
+lint.ignore = ["UP031"]
