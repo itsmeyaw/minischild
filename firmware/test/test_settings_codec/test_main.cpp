@@ -1,25 +1,16 @@
 #include <unity.h>
 
-#include <fstream>
-#include <sstream>
 #include <string>
 
 #include "settings/settings_codec.h"
 
-static std::string readProtocolFile(const std::string& name) {
-  std::ifstream file(std::string(BLE_PROTOCOL_DIR) + "/" + name);
-  TEST_ASSERT_TRUE_MESSAGE(file.is_open(), name.c_str());
-  std::stringstream buffer;
-  buffer << file.rdbuf();
-  return buffer.str();
-}
-
-static bool sameJson(const std::string& a, const std::string& b) {
-  JsonDocument docA;
-  JsonDocument docB;
-  TEST_ASSERT_FALSE(deserializeJson(docA, a));
-  TEST_ASSERT_FALSE(deserializeJson(docB, b));
-  return docA.as<JsonObjectConst>() == docB.as<JsonObjectConst>();
+static std::string oversizedDocument() {
+  std::string routeDirections;
+  for (int i = 1; i <= 40; i++) {
+    routeDirections += "\"ddb:920S" + std::to_string(i) + ": :H:j26\", ";
+  }
+  return R"({"stationId": "de:09162:2", "routeDirectionIds": [)" + routeDirections +
+         R"("ddb:920S41: :H:j26"], "platforms": [], "wifiSsid": "home"})";
 }
 
 static Settings storedSettings() {
@@ -40,8 +31,10 @@ static void assertRejected(const std::string& json) {
 void setUp() {}
 void tearDown() {}
 
-void test_decodes_settings_write_with_password() {
-  Settings settings = decodeOrFail(readProtocolFile("valid/settings-write.json"), storedSettings());
+void test_decodes_settings_with_password() {
+  Settings settings = decodeOrFail(
+      R"({"stationId": "de:09162:2", "routeDirectionIds": ["ddb:920S1: :H:j26", "ddb:920S1: :R:j26"], "platforms": ["1", "2"], "wifiSsid": "home", "wifiPassword": "correct horse"})",
+      storedSettings());
   TEST_ASSERT_EQUAL_STRING("de:09162:2", settings.boardSelection.stationId.c_str());
   TEST_ASSERT_EQUAL(2, settings.boardSelection.routeDirectionIds.size());
   TEST_ASSERT_EQUAL_STRING("ddb:920S1: :R:j26",
@@ -53,8 +46,9 @@ void test_decodes_settings_write_with_password() {
 }
 
 void test_missing_password_keeps_stored_password() {
-  Settings settings =
-      decodeOrFail(readProtocolFile("valid/settings-write-keep-password.json"), storedSettings());
+  Settings settings = decodeOrFail(
+      R"({"stationId": "de:09162:6", "routeDirectionIds": [], "platforms": [], "wifiSsid": "office"})",
+      storedSettings());
   TEST_ASSERT_EQUAL_STRING("de:09162:6", settings.boardSelection.stationId.c_str());
   TEST_ASSERT_EQUAL(0, settings.boardSelection.routeDirectionIds.size());
   TEST_ASSERT_EQUAL(0, settings.boardSelection.platforms.size());
@@ -69,42 +63,36 @@ void test_empty_password_keeps_stored_password() {
   TEST_ASSERT_EQUAL_STRING("stored secret", settings.wifiPassword.c_str());
 }
 
-void test_rejects_malformed_json() { assertRejected(readProtocolFile("invalid/malformed.json")); }
-
-void test_rejects_oversized_document() {
-  assertRejected(readProtocolFile("invalid/oversized.json"));
+void test_rejects_malformed_json() {
+  assertRejected(R"({"stationId": "de:09162:2", "routeDirectionIds": [)");
 }
+
+void test_rejects_oversized_document() { assertRejected(oversizedDocument()); }
 
 void test_rejects_missing_station() {
-  assertRejected(readProtocolFile("invalid/missing-station.json"));
+  assertRejected(R"({"routeDirectionIds": [], "platforms": [], "wifiSsid": "home"})");
 }
 
-void test_rejects_wrong_type() { assertRejected(readProtocolFile("invalid/wrong-type.json")); }
+void test_rejects_wrong_type() {
+  assertRejected(
+      R"({"stationId": "de:09162:2", "routeDirectionIds": "ddb:920S1: :H:j26", "platforms": [], "wifiSsid": "home"})");
+}
 
 void test_rejects_document_that_is_not_an_object() { assertRejected(R"(["de:09162:2"])"); }
 
-void test_encoded_settings_match_settings_read_example() {
-  Settings settings = decodeOrFail(readProtocolFile("valid/settings-write.json"), storedSettings());
-  std::string encoded = encodeSettings(settings);
-  TEST_ASSERT_TRUE(sameJson(encoded, readProtocolFile("valid/settings-read.json")));
-  TEST_ASSERT_EQUAL(std::string::npos, encoded.find("wifiPassword"));
-}
-
-void test_password_included_on_request_round_trips() {
-  Settings settings = decodeOrFail(readProtocolFile("valid/settings-write.json"), storedSettings());
-  Settings decoded = decodeOrFail(encodeSettings(settings, Password::Include), storedSettings());
+void test_encoded_settings_round_trip_with_password() {
+  Settings settings = decodeOrFail(
+      R"({"stationId": "de:09162:2", "routeDirectionIds": ["ddb:920S1: :H:j26", "ddb:920S1: :R:j26"], "platforms": ["1", "2"], "wifiSsid": "home", "wifiPassword": "correct horse"})",
+      storedSettings());
+  Settings decoded = decodeOrFail(encodeSettings(settings), storedSettings());
   TEST_ASSERT_EQUAL_STRING("correct horse", decoded.wifiPassword.c_str());
   TEST_ASSERT_EQUAL_STRING("home", decoded.wifiSsid.c_str());
   TEST_ASSERT_EQUAL(2, decoded.boardSelection.routeDirectionIds.size());
 }
 
-void test_encodes_info() {
-  TEST_ASSERT_TRUE(sameJson(encodeInfo("mvv", "v0.1.0"), readProtocolFile("valid/info.json")));
-}
-
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_decodes_settings_write_with_password);
+  RUN_TEST(test_decodes_settings_with_password);
   RUN_TEST(test_missing_password_keeps_stored_password);
   RUN_TEST(test_empty_password_keeps_stored_password);
   RUN_TEST(test_rejects_malformed_json);
@@ -112,8 +100,6 @@ int main() {
   RUN_TEST(test_rejects_missing_station);
   RUN_TEST(test_rejects_wrong_type);
   RUN_TEST(test_rejects_document_that_is_not_an_object);
-  RUN_TEST(test_encoded_settings_match_settings_read_example);
-  RUN_TEST(test_password_included_on_request_round_trips);
-  RUN_TEST(test_encodes_info);
+  RUN_TEST(test_encoded_settings_round_trip_with_password);
   return UNITY_END();
 }

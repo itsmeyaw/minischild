@@ -2,7 +2,6 @@
 
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -33,21 +32,9 @@ class SettingsStore {
     return std::get<Settings>(result);
   }
 
-  bool save(const Settings& settings) {
-    return backend_.write(encodeSettings(settings, Password::Include));
-  }
+  bool save(const Settings& settings) { return backend_.write(encodeSettings(settings)); }
 
  private:
   SettingsBackend& backend_;
   Settings defaults_;
 };
-
-// Validates a settings write from BLE against the stored settings and saves it.
-// An empty password keeps the effective one. Returns the error, or nullopt when saved.
-inline std::optional<SettingsError> applySettingsWrite(SettingsStore& store,
-                                                       std::string_view json) {
-  SettingsResult result = decodeSettings(json, store.load());
-  if (std::holds_alternative<SettingsError>(result)) return std::get<SettingsError>(result);
-  if (!store.save(std::get<Settings>(result))) return SettingsError{"could not save settings"};
-  return std::nullopt;
-}
