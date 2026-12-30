@@ -19,10 +19,12 @@ class Epaper290BoardView : public BoardView {
   void begin();
   void render(const DepartureBoard& board, time_t now, std::optional<time_t> staleSince,
               Refresh refresh) override;
+  void renderLoading(time_t now, Refresh refresh) override;
   void renderNoConnection(time_t now, Refresh refresh) override;
   size_t rows() const override;
 
  private:
+  void renderMessage(const char* message, time_t now, Refresh refresh);
   void paint(Refresh refresh, const std::function<void()>& drawContent);
   // One full-screen page (the buffer holds the whole screen), drawn in the given colours.
   void drawPage(uint16_t ink, uint16_t paper, const std::function<void()>& drawContent);

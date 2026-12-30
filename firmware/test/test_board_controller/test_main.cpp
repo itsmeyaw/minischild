@@ -50,6 +50,18 @@ class FakeView : public BoardView {
     lastNow = now;
   }
 
+  int loadings = 0;
+
+  void renderLoading(time_t now, Refresh refresh) override {
+    loadings++;
+    refreshes.push_back(refresh);
+    lastWasNoConnection = false;
+    lastRoutes.clear();
+    lastStaleSince = std::nullopt;
+    lastRefresh = refresh;
+    lastNow = now;
+  }
+
   void renderNoConnection(time_t now, Refresh refresh) override {
     noConnections++;
     refreshes.push_back(refresh);
