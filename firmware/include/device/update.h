@@ -31,6 +31,7 @@ class UpdateTrial {
   bool confirm();
 
   TrialClock clock_;
+  std::string running_;
   bool onTrial_ = false;
   esp_timer_handle_t undo_ = nullptr;
 };

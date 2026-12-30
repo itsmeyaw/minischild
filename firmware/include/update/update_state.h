@@ -9,7 +9,7 @@ enum class UpdateState {
   Checking,
   UpToDate,
   NothingPublished,
-  Undone,  // the latest version failed here before
+  Undone,  // the latest version failed here before, only the button installs it
   Installing,
   Installed,  // a restart starts the new version
   Unreachable,

@@ -121,13 +121,28 @@ void test_installs_only_a_newer_version() {
   assertRefused(checked(), UpdateState::UpToDate);
 }
 
-void test_never_tries_an_undone_version_again() {
+// The state after the check an Updater makes by itself, the one after its start.
+static UpdateState checkedByItself(Updater updater) {
+  updater.tick(NOW, true, 0);
+  updater.tick(NOW + 60, true, 0);
+  f->runner.all();
+  return updater.status().state;
+}
+
+void test_never_installs_an_undone_version_by_itself() {
   f->source.publish("v1.1.0");
 
-  assertRefused(checked(made({"v1.0.0", true, "v1.1.0"})), UpdateState::Undone);
+  assertRefused(checkedByItself(made({"v1.0.0", true, "v1.1.0"})), UpdateState::Undone);
 
   f->source.publish("v1.2.0");
+  TEST_ASSERT_EQUAL(UpdateState::Installed, checkedByItself(made({"v1.0.0", true, "v1.1.0"})));
+}
+
+void test_installs_an_undone_version_when_asked() {
+  f->source.publish("v1.1.0");
+
   TEST_ASSERT_EQUAL(UpdateState::Installed, checked(made({"v1.0.0", true, "v1.1.0"})));
+  TEST_ASSERT_EQUAL_STRING("v1.1.0", f->source.installed.at(0).c_str());
 }
 
 void test_shows_an_undone_version_before_any_check() {
@@ -231,7 +246,7 @@ void test_every_state_says_what_the_owner_can_understand() {
                            says(UpdateState::Installing).c_str());
   TEST_ASSERT_EQUAL_STRING("Installing v1.1.0\u2026|The Device restarts by itself",
                            says(UpdateState::Installed).c_str());
-  TEST_ASSERT_EQUAL_STRING("v1.1.0 didn't work and was undone|It will not be tried again|!",
+  TEST_ASSERT_EQUAL_STRING("v1.1.0 didn't work and was undone|Check tries it again|!",
                            says(UpdateState::Undone).c_str());
   TEST_ASSERT_EQUAL_STRING("Could not check|No connection to the update server|!",
                            says(UpdateState::Unreachable).c_str());
@@ -265,7 +280,8 @@ int main() {
   RUN_TEST(test_refuses_a_missing_or_wrong_signature);
   RUN_TEST(test_parses_nothing_before_the_signature);
   RUN_TEST(test_installs_only_a_newer_version);
-  RUN_TEST(test_never_tries_an_undone_version_again);
+  RUN_TEST(test_never_installs_an_undone_version_by_itself);
+  RUN_TEST(test_installs_an_undone_version_when_asked);
   RUN_TEST(test_shows_an_undone_version_before_any_check);
   RUN_TEST(test_refuses_one_that_does_not_fit_the_slot);
   RUN_TEST(test_passes_on_how_an_install_failed);

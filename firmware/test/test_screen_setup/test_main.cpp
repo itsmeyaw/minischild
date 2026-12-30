@@ -776,7 +776,7 @@ void test_a_version_on_trial_is_named_until_it_is_kept() {
   assertImage("version_trial_kept");
 }
 
-void test_an_undone_version_is_told_before_and_after_a_check() {
+void test_an_undone_version_is_installed_only_by_hand() {
   restart({"v1.0.0", true, "v1.1.0"});
   f->source.publish("v1.1.0");
   openVersionScreen();
@@ -784,9 +784,11 @@ void test_an_undone_version_is_told_before_and_after_a_check() {
   assertShows("v1.1.0 didn't work and was undone");
   assertImage("version_undone");
 
+  assertShows("Check tries it again");
+
   check();
-  assertShows("v1.1.0 didn't work and was undone");
-  TEST_ASSERT_TRUE(f->source.installed.empty());
+  assertShows("Installing v1.1.0\u2026");
+  TEST_ASSERT_EQUAL_STRING("v1.1.0", f->source.installed.at(0).c_str());
 }
 
 void test_development_builds_and_builds_without_a_key_say_that_they_do_not_update() {
@@ -1931,7 +1933,7 @@ int main() {
   RUN_TEST(test_check_says_why_it_failed);
   RUN_TEST(test_check_says_why_it_did_not_install);
   RUN_TEST(test_a_version_on_trial_is_named_until_it_is_kept);
-  RUN_TEST(test_an_undone_version_is_told_before_and_after_a_check);
+  RUN_TEST(test_an_undone_version_is_installed_only_by_hand);
   RUN_TEST(test_development_builds_and_builds_without_a_key_say_that_they_do_not_update);
   RUN_TEST(test_a_first_start_leads_through_wifi_and_station_to_the_board);
   RUN_TEST(test_a_first_start_neither_times_out_nor_leads_to_the_board);

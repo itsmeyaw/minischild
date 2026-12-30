@@ -96,9 +96,12 @@ void saveTrial(const TrialRecord& record) {
   Preferences prefs;
   if (!prefs.begin(kNamespace)) return;
   // The failed one first, and "trying" stays until it is stored: then a start after a power cut or
-  // a failed write comes to the same record again. It is never emptied, so 0 bytes is a failure.
+  // a failed write comes to the same record again. Empty is removed: putString() returns 0 for "",
+  // as it does for a failure.
   if (record.failed == stored.failed ||
-      prefs.putString("failed", record.failed.c_str()) == record.failed.size()) {
+      (record.failed.empty()
+           ? prefs.remove("failed")
+           : prefs.putString("failed", record.failed.c_str()) == record.failed.size())) {
     prefs.putString("trying", record.trying.c_str());
   }
   prefs.end();
@@ -170,6 +173,7 @@ UpdateState ArduinoUpdateSource::install(const Manifest& manifest) {
 }
 
 std::string UpdateTrial::begin(const std::string& running) {
+  running_ = running;
   esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
   onTrial_ = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
              state == ESP_OTA_IMG_PENDING_VERIFY;
@@ -194,9 +198,7 @@ bool UpdateTrial::confirm() {
   if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) return false;
   esp_timer_stop(undo_);
   onTrial_ = false;
-  TrialRecord record = loadTrial();
-  record.trying.clear();
-  saveTrial(record);
+  saveTrial(atStart(loadTrial(), running_, /*onTrial=*/false));
   Serial.println("Update: this version is confirmed");
   return true;
 }

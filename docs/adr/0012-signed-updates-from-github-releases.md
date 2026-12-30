@@ -4,6 +4,8 @@ A Device given to a friend must keep working when MVV changes its undocumented e
 
 **Amended (2026-12):** the maintainer no longer pushes a version tag. Running the release workflow on `main` and approving it publishes the Release: the version comes from the commit messages, and publishing makes the tag. So the environment that holds the signing key is open to `main` only.
 
+**Amended (2026-12):** a new version is kept only after 2 minutes on WiFi, not at the moment it joins, so that one that crashes soon afterwards is undone as well. Any restart before that undoes it, also a power cut, and until then nothing else is installed: that would overwrite the version to go back to. A version that was undone is not installed again by itself, but the owner can install it by hand with the check button.
+
 ## Considered Options
 
 - **HTTPS without a signature**: less to set up, but anyone who gains access to the GitHub account could install anything on every Device.
