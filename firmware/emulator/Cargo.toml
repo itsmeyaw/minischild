@@ -1,0 +1,13 @@
+# Stand-ins for the display and the touch chip, built as WebAssembly parts for esp-emu.
+[workspace]
+members = ["ft6336u", "st7796"]
+resolver = "2"
+
+[workspace.dependencies]
+# esp-emu v1.7.0
+esp-part = { git = "https://github.com/espressif/esp-emulator", rev = "b6a3fa9c29d4c1f4ae53bf5849239dbc34f92b08" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

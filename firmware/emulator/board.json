@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "lcd":   { "module": "st7796.wasm", "pins": { "CS": 10, "SCK": 12, "MOSI": 11, "DC": 46, "BL": 45 } },
+    "touch": { "module": "ft6336u.wasm", "pins": { "SCL": 15, "SDA": 16, "INT": 17 } }
+  }
+}
