@@ -93,6 +93,8 @@ class BoardController {
     }
     DepartureBoard board{lastGood_->stopName, lastGood_->timestamp,
                          selectDepartures(lastGood_->departures, platforms_, now, view_.rows())};
+    board.hiddenByPlatforms =
+        board.departures.empty() && !selectDepartures(lastGood_->departures, {}, now, 1).empty();
     // Also without a failure: a fetch can hang, and the Mac can sleep.
     const bool old = now - lastGoodAt_ > kStaleAfter;
     if ((failed_ || old) && board.departures.empty() && !mayStayEmpty(*lastGood_, now)) {

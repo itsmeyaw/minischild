@@ -170,6 +170,18 @@ void test_no_departures_says_so() {
   assertImage("no_departures");
 }
 
+void test_departures_on_other_platforms_only_say_that_the_platforms_are_why() {
+  Departure other = due("U3", "Moosach", 2);
+  other.platformCode = "2";
+  f->provider.result = DepartureBoard{"Marienplatz", f->clock.current, {other}};
+  BoardController controller(f->provider, f->view, f->clock, f->runner, {"1"});
+
+  controller.tick();
+
+  assertTexts({"14:32", "Tue 29 Dec", "Marienplatz", "No upcoming departures on your Platforms"});
+  assertImage("other_platforms");
+}
+
 void test_old_data_shows_clock_times_and_the_last_update() {
   f->clock.current = NOW - 11 * 60;
   f->provider.result = DepartureBoard{"Marienplatz", f->clock.current, designDepartures()};
@@ -295,6 +307,7 @@ int main() {
   RUN_TEST(test_canceled_departure_shows_its_time_and_canceled);
   RUN_TEST(test_no_data_looks_like_a_departure_without_delay);
   RUN_TEST(test_no_departures_says_so);
+  RUN_TEST(test_departures_on_other_platforms_only_say_that_the_platforms_are_why);
   RUN_TEST(test_old_data_shows_clock_times_and_the_last_update);
   RUN_TEST(test_no_connection_says_the_device_keeps_trying);
   RUN_TEST(test_starting_says_it_is_connecting_and_shows_no_time);
