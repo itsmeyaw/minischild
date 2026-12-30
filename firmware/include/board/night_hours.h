@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ctime>
+#include <string>
 
 #include "board/clock.h"
 
@@ -21,4 +22,12 @@ inline bool isNight(const NightHours& hours, time_t now) {
   const bool afterStart = minute >= hours.start;
   const bool beforeEnd = minute < hours.end;
   return hours.start < hours.end ? afterStart && beforeEnd : afterStart || beforeEnd;
+}
+
+// "07:00", for minutes after midnight.
+inline std::string timeOfDay(int minutes) {
+  const auto twoDigits = [](int number) {
+    return std::string{static_cast<char>('0' + number / 10), static_cast<char>('0' + number % 10)};
+  };
+  return twoDigits(minutes / 60) + ":" + twoDigits(minutes % 60);
 }

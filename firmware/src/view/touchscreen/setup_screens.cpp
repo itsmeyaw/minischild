@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "brightness_screen.h"
+#include "night_hours_screen.h"
 #include "night_shift.h"
 #include "platforms_screen.h"
 #include "route_directions_screen.h"
@@ -123,6 +124,7 @@ class SetupScreens::Screens {
     routes_.reset();
     platforms_.reset();
     brightness_.reset();
+    nightHours_.reset();
     preview_.reset();
     if (wifi_) {
       wifi_.reset();
@@ -155,6 +157,10 @@ class SetupScreens::Screens {
             std::to_string(display_.dayBacklight) + "%, night " +
                 std::to_string(display_.nightBacklight) + "%",
             [this] { showBrightness(); });
+    const NightHours& night = display_.nightHours;
+    setting(list, 5, "Night Hours",
+            night.on ? timeOfDay(night.start) + " to " + timeOfDay(night.end) : "Off",
+            [this] { showNightHours(); });
   }
 
   void showBrightness() {
@@ -167,6 +173,18 @@ class SetupScreens::Screens {
                                     updateNight();
                                   },
                                   [this](const DisplaySettings& chosen) { return keep(chosen); }});
+  }
+
+  void showNightHours() {
+    emptyPage();
+    nightHours_ = std::make_unique<NightHoursScreen>(
+        page_, display_.nightHours,
+        NightHoursScreen::Actions{[this] { showSettings(); },
+                                  [this](const NightHours& hours) {
+                                    DisplaySettings display = display_;
+                                    display.nightHours = hours;
+                                    return keep(display);
+                                  }});
   }
 
   // Saves how the screen is to show, and goes back to the board; false if it could not be saved.
@@ -295,6 +313,7 @@ class SetupScreens::Screens {
   std::unique_ptr<PlatformsScreen> platforms_;
   std::unique_ptr<WifiScreen> wifi_;
   std::unique_ptr<BrightnessScreen> brightness_;
+  std::unique_ptr<NightHoursScreen> nightHours_;
   std::optional<int> preview_;  // the level being chosen
   NightShift night_;
   DisplaySettings display_;   // as saved
