@@ -47,6 +47,16 @@ The touchscreen view's tests draw each screen in memory and compare it with the 
 PLATFORMIO_BUILD_FLAGS=-DLV_TEST_SCREENSHOT_CREATE_REFERENCE_IMAGE=1 pio test -e native
 ```
 
+### Try the touchscreen Departure Board on a Mac
+
+No board needed. Install SDL2 (`brew install sdl2`), then run this in `firmware/`:
+
+```sh
+pio run -e simulator -t exec
+```
+
+A window shows the 480x320 Departure Board at double size with sample Departures. Space steps through old data, no Departures and no connection.
+
 ### Checks
 
 Turn on the commit hook once per clone. It needs `pipx` and Node.js, and stops a commit whose firmware fails the lint or the native tests:
