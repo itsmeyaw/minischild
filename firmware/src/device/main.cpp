@@ -1,0 +1,84 @@
+// The Device: the Departure Board on the touchscreen of the Freenove FNK0104S.
+#include <Arduino.h>
+#include <WiFi.h>
+#include <lvgl.h>
+
+#include <cstdlib>
+#include <ctime>
+#include <optional>
+
+#include "board/board_controller.h"
+#include "board/clock.h"
+#include "board/connection_watchdog.h"
+#include "config.h"
+#include "device/keep_wifi.h"
+#include "settings/nvs_settings_backend.h"
+#include "settings/settings_store.h"
+#include "setup.h"
+#include "util/thread_runner.h"
+#include "view/touchscreen/touchscreen_board_view.h"
+
+namespace {
+constexpr unsigned long kLogMemoryEvery = 60UL * 1000;
+
+SystemClock systemClock;
+NvsSettingsBackend settingsBackend;
+std::optional<ThreadRunner> runner;  // made in setup(), its thread needs the scheduler
+std::optional<BoardController> controller;
+ConnectionWatchdog watchdog;
+bool timeRequested = false;
+std::optional<unsigned long> memoryLoggedAt;
+
+// Asks for the time once there is a network.
+void connect() {
+  keepWifi(watchdog);
+  // Asked for only now: asked without a network, the next try can be minutes away.
+  if (!timeRequested && WiFi.status() == WL_CONNECTED) {
+    configTzTime(kMunichTimeZone, "pool.ntp.org", "time.nist.gov");
+    timeRequested = true;
+  }
+}
+
+// Internal memory is what runs out: TLS and the display's buffer need it.
+void logMemoryEveryMinute() {
+  if (memoryLoggedAt && millis() - *memoryLoggedAt < kLogMemoryEvery) return;
+  memoryLoggedAt = millis();
+  Serial.printf(
+      "Memory: free %u, lowest %u, largest block %u, free PSRAM %u\n",
+      static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMinFreeHeap()),
+      static_cast<unsigned>(ESP.getMaxAllocHeap()), static_cast<unsigned>(ESP.getFreePsram()));
+}
+}  // namespace
+
+void setup() {
+  Serial.begin(115200);
+  Serial.printf("Minischild firmware %s\n", FIRMWARE_VERSION);
+  // The clock keeps the time over a restart, the time zone does not.
+  setenv("TZ", kMunichTimeZone, 1);
+  tzset();
+  SettingsStore settingsStore(
+      settingsBackend,
+      Settings{{STATION_ID, ROUTE_DIRECTION_IDS, PLATFORMS}, WIFI_SSID, WIFI_PASSWORD});
+  const Settings settings = settingsStore.load();
+  BoardView& view = setupBoardView();
+  TouchscreenBoardView::renderStarting();
+  lv_timer_handler();
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(settings.wifiSsid.c_str(), settings.wifiPassword.c_str());
+  runner.emplace();
+  controller.emplace(setupDepartureProvider(settings.boardSelection), view, systemClock, *runner,
+                     settings.boardSelection.platforms);
+}
+
+void loop() {
+  connect();
+  runner->poll();
+  if (clockIsSet(systemClock.now())) {
+    if (const std::optional<FetchError> error = controller->tick()) {
+      Serial.println(error->message.c_str());
+    }
+  }
+  lv_timer_handler();
+  logMemoryEveryMinute();
+  delay(5);
+}

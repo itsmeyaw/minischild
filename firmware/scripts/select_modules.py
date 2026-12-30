@@ -1,5 +1,5 @@
 # Builds everything under src/ except the Mac-only simulator/ and the view and provider folders,
-# plus the picked view and provider.
+# plus the picked view and provider. With custom_device, src/device/ takes the place of src/main.cpp.
 # The VIEW and PROVIDER environment variables override custom_view and custom_provider in
 # platformio.ini. Also defines FIRMWARE_VERSION from git describe.
 import os
@@ -43,13 +43,15 @@ print(
     % dict(selected, version=version)
 )
 env.Append(CPPDEFINES=[("FIRMWARE_VERSION", env.StringifyMacro(version))])
-env.Replace(
-    SRC_FILTER=[
-        "+<*>",
-        "-<view/>",
-        "-<provider/>",
-        "-<simulator/>",
-        "+<view/%s/>" % selected["view"],
-        "+<provider/%s/>" % selected["provider"],
-    ]
-)
+sources = [
+    "+<*>",
+    "-<view/>",
+    "-<provider/>",
+    "-<simulator/>",
+    "-<device/>",
+    "+<view/%s/>" % selected["view"],
+    "+<provider/%s/>" % selected["provider"],
+]
+if env.GetProjectOption("custom_device", ""):
+    sources += ["-<main.cpp>", "+<device/>"]
+env.Replace(SRC_FILTER=sources)

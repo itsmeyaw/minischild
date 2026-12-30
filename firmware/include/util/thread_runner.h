@@ -1,5 +1,9 @@
 #pragma once
 
+#ifdef ESP_PLATFORM
+#include <esp_pthread.h>
+#endif
+
 #include <condition_variable>
 #include <mutex>
 #include <queue>
@@ -14,7 +18,15 @@
 class ThreadRunner : public JobRunner {
  public:
   ThreadRunner() {
-    // The ESP32 needs esp_pthread_set_cfg for the stack size here, before the thread starts.
+#ifdef ESP_PLATFORM
+    // Room for a TLS request (the default is 2 KB), on core 0 at a low priority, so that the UI
+    // loop on core 1 keeps drawing.
+    esp_pthread_cfg_t config = esp_pthread_get_default_config();
+    config.stack_size = 16 * 1024;
+    config.pin_to_core = 0;
+    config.prio = 1;
+    esp_pthread_set_cfg(&config);
+#endif
     worker_ = std::thread([this] { work(); });
   }
   ThreadRunner(const ThreadRunner&) = delete;
