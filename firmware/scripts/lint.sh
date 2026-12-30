@@ -21,7 +21,7 @@ sdl=$(sdl2-config --cflags 2>/dev/null | tr ' ' '\n' | sed -n 's/^-[ID]/--extra-
 # shortcut: code that needs the ESP32 toolchain gets GCC warnings only (build_src_flags), lint it
 # here once it also builds for the Mac.
 printf '%s\n' $files |
-  grep -vE '^(src/(main\.cpp|device/|provider/mvv/(arduino_http_get|setup)\.cpp|settings/|view/epaper_290/)|include/(config|device/|settings/nvs|view/epaper_290/))' |
+  grep -vE '^(src/(device/|provider/mvv/(arduino_http_get|setup)\.cpp|settings/)|include/(config|device/|settings/nvs))' |
   xargs -r -P 8 -n 1 $run clang-tidy==22.1.8 clang-tidy --quiet $sdl || status=1
 
 if grep -n NOLINT /dev/null $files | grep -vE 'NOLINT(NEXTLINE)?\([A-Za-z0-9.-]+\): .+'; then
