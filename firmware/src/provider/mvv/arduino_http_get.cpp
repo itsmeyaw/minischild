@@ -45,8 +45,10 @@ jjxDah2nGN59PRbxYvnKkKj9
 -----END CERTIFICATE-----
 )";
 
-// Reads up to the end announced by the server, or until it closes or stops sending. A body cut
-// short is returned as it is: the parser reports it.
+constexpr unsigned long kMaxBodyMillis = 30000;  // for a server that trickles
+
+// Reads up to the end announced by the server, or until it closes, stops sending or takes too long.
+// A body cut short is returned as it is: the parser reports it.
 HttpResult readBody(HTTPClient& http) {
   // Not getStreamPtr(), which is null once the server has closed the connection.
   NetworkClient& stream = http.getStream();
@@ -55,8 +57,10 @@ HttpResult readBody(HTTPClient& http) {
   std::string body;
   if (size > 0) body.reserve(size);
   uint8_t chunk[512];
-  unsigned long lastData = millis();
-  while (size < 0 || body.size() < static_cast<size_t>(size)) {
+  const unsigned long start = millis();
+  unsigned long lastData = start;
+  while ((size < 0 || body.size() < static_cast<size_t>(size)) &&
+         millis() - start < kMaxBodyMillis) {
     // Observed on Arduino core 3.x: TLS reads only see newly arrived data if the caller yields
     // while waiting.
     const int available = stream.available();
