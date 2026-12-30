@@ -1,14 +1,14 @@
 # Minischild
 
-Use miniagents for implementation, menial, or simple tasks.
+Use miniagents for menial or simple tasks.
 
 ## Workflow
 
 1. Create a git worktree inside .worktrees/ and ensure the directory is gitignored.
 2. Create GitHub stack using skill `gh-stack`.
-3. Perform the implementation using miniagents with `tdd` skill.
+3. Perform the implementation using subagent (latest medium model such as claude sonnet or gpt terra) with `tdd` skill.
 4. Run `firmware/scripts/lint.sh` and `pio test -e native`; both must pass. See [Quality gates](#quality-gates).
-5. Review the implementation using mini agents (latest light model such as gpt luna or claude haiku) with skill `code-review` and following the `CODING_STANDARDS.md`.
+5. Review the implementation using mini agents (latest light model such as gpt luna or claude haiku from different provider than implementor) with skill `code-review` and following the `CODING_STANDARDS.md`.
 6. Commit with `caveman-commit` skill and sync the stack. Use `pr` skill top create the proper PR content.
 7. Update all related tickets with comments.
 
@@ -16,7 +16,7 @@ Use miniagents for implementation, menial, or simple tasks.
 
 - Commit in small functional change instead of one big change if possible to make review easier.
 - When designing UI, ensure to use `impeccable` skill. The approved design in `docs/design/` is the brief; do not redesign it.
-- No board is needed to run the firmware: use Espressif's emulator `esp-emu` with the `run-firmware`, `debug-firmware` and `test-with-virtual-parts` skills. Install it from https://github.com/espressif/esp-emulator.
+- No board is needed to run the firmware: use Espressif's emulator `esp-emu` with the `run-firmware`, `debug-firmware` and `test-with-virtual-parts` skills. Install it from <https://github.com/espressif/esp-emulator>.
 
 ## Quality gates
 
