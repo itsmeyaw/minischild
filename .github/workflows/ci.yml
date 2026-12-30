@@ -44,6 +44,5 @@ jobs:
         run: pio run -e simulator
       - name: Build firmware
         run: |
-          cp include/config.example.h include/config.h
           pio run -e fnk0104s
           python3 scripts/licenses.py .pio/LICENSES.txt

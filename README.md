@@ -23,15 +23,15 @@ The last version with the Companion App and Bluetooth is tagged `companion-app-f
 
 The firmware is a PlatformIO project in `firmware/`; run every `pio` command below from there.
 
-1. Copy `firmware/include/config.example.h` to `firmware/include/config.h`, then fill in:
-   - WiFi SSID and password
-   - the Station ID and, optionally, the Route Direction IDs and Platforms to show (leave a list empty to show everything of that kind); a Station chosen on the Device replaces all three
+Nothing personal is compiled into the firmware.
 
-2. Flash the board:
+1. Flash the board:
 
    ```sh
    pio run -e fnk0104s -t upload
    ```
+
+2. On the Device's screen, pick your WiFi, type its password, and pick your Station. The Departure Board follows. Both can be changed later: tap the board, then Settings.
 
 3. Run the native tests:
 
@@ -80,13 +80,7 @@ No board needed: [esp-emu](https://github.com/espressif/esp-emulator) runs the f
   curl -fsSL https://raw.githubusercontent.com/espressif/esp-emulator/main/install.sh | sh -s -- --version 1.7.0
   ```
 
-Nothing else is needed; the parts build their protocol files without `protoc`. Then, in `firmware/`, create the config header unless you have one, and set `WIFI_SSID` to `myssid` and `WIFI_PASSWORD` to `mypassword`, which are the emulator's WiFi:
-
-```sh
-cp -n include/config.example.h include/config.h
-```
-
-Now run:
+Nothing else is needed; the parts build their protocol files without `protoc`. Then, in `firmware/`, run:
 
 ```sh
 emulator/run.sh
@@ -101,9 +95,17 @@ emulator/ctl.py 127.0.0.1:5556 'part touch input touch:319,0'     # the top left
 emulator/ctl.py 127.0.0.1:5556 'part touch input release'
 ```
 
-Tap the board, then Settings, then Station to choose another one. The choice is saved on the Device and then wins over `config.h`. The WiFi network always comes from `config.h`.
-
 Touch positions are the chip's own, 0 to 319 by 0 to 479 with the panel upright: screen `x, y` is `touch:319-y,x`.
+
+Each run starts from an empty flash, so it always begins with the first start. The emulator's only network is `myssid`, with the password `mypassword`; `emulator/run.sh --wifi-password ""` makes it open, which saves typing the password. With it open, these touches lead to the Departure Board of a Station, each followed by `part touch input release`:
+
+| Touch | What it does |
+|---|---|
+| `touch:241,240` | joins `myssid` |
+| `touch:23,384`, `touch:67,48`, `touch:111,168`, `touch:111,360` | types `mari` on the Station keyboard |
+| `touch:245,240` | picks the first Station found |
+
+`emulator/ctl.py 127.0.0.1:5556 reset` restarts the Device and keeps what it has stored.
 
 The stand-ins are in `firmware/emulator/`; test them there with `cargo test`.
 
@@ -126,7 +128,7 @@ pio run -e fnk0104s -t upload                  # touchscreen + mvv
 VIEW=<name> PROVIDER=<name> pio run -e fnk0104s
 ```
 
-A name is a folder under `firmware/src/view/` or `firmware/src/provider/`; a name with no matching folder stops the build and lists the available ones. Put any settings the chosen view or provider needs in `config.h`.
+A name is a folder under `firmware/src/view/` or `firmware/src/provider/`; a name with no matching folder stops the build and lists the available ones.
 
 ## Flash a new board from a Release
 
@@ -231,12 +233,12 @@ Paths below are relative to `firmware/`.
 
 1. Implement `BoardView` (`include/view/board_view.h`) in `include/view/<name>/` and `src/view/<name>/`.
 2. In `src/view/<name>/setup.cpp`, define `TouchscreenBoardView& setupBoardView()` (`include/setup.h`): initialise the hardware and return the view. The setup screens go with the touchscreen view, so another display needs that type changed. The touchscreen view also draws on the Mac, so its `setupBoardView()` is in `src/device/display.cpp`.
-3. Put any pins or settings the view needs in `config.example.h`.
+3. Put any pins the view needs in a header under `include/device/`.
 4. Build with `VIEW=<name> pio run -e fnk0104s`.
 
 ### Add a data provider
 
-Same pattern: implement `DepartureProvider` (`include/provider/departure_provider.h`) in `include/provider/<name>/` and `src/provider/<name>/`, define `DepartureProvider& setupDepartureProvider(const BoardSelection&)` in `src/provider/<name>/setup.cpp`, taking the Station and Route Directions from the Board Selection rather than `config.h`, and `SetupLookups& setupLookups()` for the setup screens, and build with `PROVIDER=<name> pio run -e fnk0104s`. Map the source into the GTFS Realtime-shaped model (`docs/adr/0002-gtfs-realtime-shaped-model.md`) so every view can render it.
+Same pattern: implement `DepartureProvider` (`include/provider/departure_provider.h`) in `include/provider/<name>/` and `src/provider/<name>/`, define `DepartureProvider& setupDepartureProvider(const BoardSelection&)` in `src/provider/<name>/setup.cpp`, taking the Station and Route Directions from the Board Selection, and `SetupLookups& setupLookups()` for the setup screens, and build with `PROVIDER=<name> pio run -e fnk0104s`. Map the source into the GTFS Realtime-shaped model (`docs/adr/0002-gtfs-realtime-shaped-model.md`) so every view can render it.
 
 A build that defines no setup function for the picked folder fails to link with `undefined reference to setupBoardView()` (or `setupDepartureProvider()`).
 

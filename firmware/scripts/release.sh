@@ -62,10 +62,6 @@ size() {
 build() {
   tag=$1 out=$2
   check "$tag"
-  # A published image must not carry anyone's WiFi password or Station.
-  [ -f include/config.h ] || cp include/config.example.h include/config.h
-  cmp -s include/config.h include/config.example.h ||
-    fail "include/config.h differs from config.example.h: build a release from a clean checkout"
   version=$(python3 scripts/version.py)
   [ "$version" = "$tag" ] || fail "this checkout builds as $version, not as $tag"
   pio run -e fnk0104s
