@@ -8,6 +8,7 @@
 #include <string>
 
 #include "provider/departure_provider.h"
+#include "provider/mvv/route_name.h"
 
 inline FetchResult toDepartureBoard(JsonObjectConst root, time_t now) {
   const char* error = root["error"] | "";
@@ -30,7 +31,7 @@ inline FetchResult toDepartureBoard(JsonObjectConst root, time_t now) {
     scheduled.tm_min = minute;
     scheduled.tm_isdst = -1;
     Departure d{};
-    d.routeShortName = dep["line"]["number"] | "";
+    d.routeShortName = mvvRouteName(dep["line"]["number"] | "");
     d.tripHeadsign = dep["direction"] | "";
     d.platformCode = dep["track"] | "";
     d.scheduledDepartureTime = mktime(&scheduled);
