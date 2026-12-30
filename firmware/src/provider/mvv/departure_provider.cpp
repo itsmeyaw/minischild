@@ -6,22 +6,30 @@
 #include <variant>
 #include <vector>
 
-#include "provider/mvv/available_lines_parser.h"
 #include "provider/mvv/departure_parser.h"
 #include "provider/mvv/departures_url.h"
 #include "provider/mvv/get_json.h"
+#include "provider/mvv/setup_lookups.h"
 #include "provider/mvv/stop_name_parser.h"
+
+namespace {
+RouteDirectionsResult lookUpRouteDirections(HttpGet& http, const std::string& stationId) {
+  const RouteDirectionListResult looked = MvvSetupLookups(http).routeDirections(stationId);
+  if (const FetchError* error = std::get_if<FetchError>(&looked)) return *error;
+  std::vector<std::string> ids;
+  for (const RouteDirection& direction : std::get<std::vector<RouteDirection>>(looked)) {
+    ids.push_back(direction.id);
+  }
+  return ids;
+}
+}  // namespace
 
 MvvDepartureProvider::MvvDepartureProvider(HttpGet& http, std::string stationId,
                                            std::vector<std::string> routeDirectionIds)
     : http_(http),
       stationId_(std::move(stationId)),
       routeDirections_(std::move(routeDirectionIds),
-                       [this] {
-                         return getJson<RouteDirectionsResult>(
-                             http_, mvvAvailableLinesUrl(stationId_),
-                             [](const std::string& body) { return parseMvvAvailableLines(body); });
-                       }),
+                       [this] { return lookUpRouteDirections(http_, stationId_); }),
       stopName_([this] {
         return getJson<StopNameResult>(
             http_, mvvStopFinderUrl(stationId_),

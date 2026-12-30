@@ -2,29 +2,45 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
 #include <string>
 #include <variant>
 #include <vector>
 
-#include "provider/departure_provider.h"
+#include "provider/mvv/route_name.h"
+#include "provider/setup_lookups.h"
 
-using RouteDirectionsResult = std::variant<std::vector<std::string>, FetchError>;
+// The last part of a Route Direction's ID changes with the timetable, and MVV answers without it.
+inline std::string withoutTimetablePart(const std::string& id) {
+  return id.substr(0, id.rfind(':'));
+}
 
-inline RouteDirectionsResult toRouteDirections(JsonObjectConst root) {
+inline RouteDirectionListResult toRouteDirections(JsonObjectConst root) {
   const char* error = root["error"] | "";
   if (*error) return FetchError{std::string("MVV: ") + error};
-  std::vector<std::string> ids;
+  // Without the list it is not MVV's answer about this Station, so it is no empty result.
+  if (!root["lines"].is<JsonArrayConst>()) return FetchError{"MVV: no line list"};
+  std::vector<RouteDirection> list;
   for (JsonObjectConst line : root["lines"].as<JsonArrayConst>()) {
-    const char* stateless = line["stateless"] | "";
-    if (*stateless) ids.emplace_back(stateless);
+    const std::string stateless = line["stateless"] | "";
+    if (stateless.empty()) continue;
+    const std::string id = withoutTimetablePart(stateless);
+    // Around a timetable change, the old and the new one would show as the same row twice.
+    if (std::any_of(list.begin(), list.end(),
+                    [&id](const RouteDirection& listed) { return listed.id == id; })) {
+      continue;
+    }
+    list.push_back({id, mvvRouteName(line["number"] | ""), line["direction"] | ""});
   }
-  return ids;
+  return list;
 }
 
 template <typename TInput>
-RouteDirectionsResult parseMvvAvailableLines(TInput&& input) {
+RouteDirectionListResult parseMvvAvailableLines(TInput&& input) {
   JsonDocument filter;
   filter["error"] = true;
+  filter["lines"][0]["number"] = true;
+  filter["lines"][0]["direction"] = true;
   filter["lines"][0]["stateless"] = true;
   JsonDocument doc;
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter));

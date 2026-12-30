@@ -4,9 +4,12 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
-#include "provider/mvv/available_lines_parser.h"
+#include "provider/departure_provider.h"
+
+using RouteDirectionsResult = std::variant<std::vector<std::string>, FetchError>;  // their IDs
 
 // The Route Directions to request: the configured ones, or, when none are configured, all of
 // the Station's, looked up once.

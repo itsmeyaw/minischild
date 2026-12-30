@@ -55,6 +55,10 @@ class FakeLookups : public SetupLookups {
     if (found != answers.end()) return found->second;
     return std::vector<Station>{};
   }
+
+  RouteDirectionListResult routeDirections(const std::string& /*stationId*/) override {
+    return std::vector<RouteDirection>{};
+  }
 };
 
 class FakeBackend : public SettingsBackend {
