@@ -78,10 +78,10 @@ No board needed: [esp-emu](https://github.com/espressif/esp-emulator) runs the f
   curl -fsSL https://raw.githubusercontent.com/espressif/esp-emulator/main/install.sh | sh -s -- --version 1.7.0
   ```
 
-Nothing else is needed; the parts build their protocol files without `protoc`. Then, in `firmware/`, copy the config header and set `WIFI_SSID` to `myssid` and `WIFI_PASSWORD` to `mypassword`, which are the emulator's WiFi:
+Nothing else is needed; the parts build their protocol files without `protoc`. Then, in `firmware/`, create the config header unless you have one, and set `WIFI_SSID` to `myssid` and `WIFI_PASSWORD` to `mypassword`, which are the emulator's WiFi:
 
 ```sh
-cp include/config.example.h include/config.h
+cp -n include/config.example.h include/config.h
 ```
 
 Now run:
