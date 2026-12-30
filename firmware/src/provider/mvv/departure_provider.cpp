@@ -13,6 +13,9 @@
 #include "provider/mvv/stop_name_parser.h"
 
 namespace {
+// MVV now and then sends just the first 5 of its 40 Departures.
+constexpr size_t kShortAnswer = 5;
+
 RouteDirectionsResult lookUpRouteDirections(HttpGet& http, const std::string& stationId) {
   const RouteDirectionListResult looked = MvvSetupLookups(http).routeDirections(stationId);
   if (const FetchError* error = std::get_if<FetchError>(&looked)) return *error;
@@ -58,7 +61,18 @@ FetchResult MvvDepartureProvider::fetchBoard() {
   const time_t now = time(nullptr);
   // MVV rejects a departures request without lines; a Station without Route Directions has none.
   if (ids.empty()) return DepartureBoard{"", now, {}};
-  return getJson<FetchResult>(
-      http_, mvvDeparturesUrl(stationId_, ids, now),
-      [now](const std::string& body) { return parseMvvDepartures(body, now); });
+  const std::string url = mvvDeparturesUrl(stationId_, ids, now);
+  size_t sent = 0;  // stays 0 when there is no answer to count
+  // The body of one answer is gone before the next is asked for.
+  const auto ask = [this, &url, &sent, now] {
+    sent = 0;
+    return getJson<FetchResult>(http_, url, [&sent, now](const std::string& body) {
+      return parseMvvDepartures(body, now, &sent);
+    });
+  };
+  FetchResult first = ask();
+  if (sent != kShortAnswer) return first;
+  FetchResult second = ask();
+  const bool longer = sent > kShortAnswer && std::holds_alternative<DepartureBoard>(second);
+  return longer ? second : first;
 }
