@@ -103,12 +103,15 @@ std::string dateText(time_t t) {
   return timeText(t, "%a ") + std::to_string(local.tm_mday) + timeText(t, " %b");
 }
 
-void startScreen(const std::string& station, time_t now) {
+void clearScreen() {
   lv_obj_t* screen = lv_screen_active();
   lv_obj_clean(screen);
   lv_obj_set_style_bg_color(screen, colorOf(kGround), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, LV_PART_MAIN);
+}
 
+void startScreen(const std::string& station, time_t now) {
+  clearScreen();
   const int32_t clock =
       drawEndingAt({&inter_semibold_20, kText}, timeText(now, "%H:%M"), kRight, kHeaderBaseline);
   const int32_t date =
@@ -189,6 +192,11 @@ void TouchscreenBoardView::render(const DepartureBoard& board, time_t now,
     drawSentence("No connection, last updated " + timeText(*staleSince, "%H:%M"), kWarn,
                  kNoticeBaseline);
   }
+}
+
+void TouchscreenBoardView::renderStarting() {
+  clearScreen();
+  drawSentence("Connecting", kDim, kListTop + kRowBaseline);
 }
 
 void TouchscreenBoardView::renderLoading(time_t now, Refresh /*refresh*/) {
