@@ -21,6 +21,16 @@ inline bool sameDeparture(const Departure& a, const Departure& b) {
          a.platformCode == b.platformCode;
 }
 
+// A Platform's name with single spaces only, so that one is not taken for two.
+inline std::string mvvPlatform(std::string track) {
+  track.erase(
+      std::unique(track.begin(), track.end(), [](char a, char b) { return a == ' ' && b == ' '; }),
+      track.end());
+  if (!track.empty() && track.back() == ' ') track.pop_back();
+  if (!track.empty() && track.front() == ' ') track.erase(0, 1);
+  return track;
+}
+
 // Nothing for an entry without a readable time.
 inline std::optional<Departure> toDeparture(JsonObjectConst dep) {
   int year, month, day, hour, minute, liveHour, liveMinute;
@@ -39,7 +49,7 @@ inline std::optional<Departure> toDeparture(JsonObjectConst dep) {
   Departure d{};
   d.routeShortName = mvvRouteName(dep["line"]["number"] | "");
   d.tripHeadsign = dep["direction"] | "";
-  d.platformCode = dep["track"] | "";
+  d.platformCode = mvvPlatform(dep["track"] | "");
   d.scheduledDepartureTime = mktime(&scheduled);
   d.scheduleRelationship = ScheduleRelationship::NoData;
   const char* liveText = dep["departureLive"] | "";

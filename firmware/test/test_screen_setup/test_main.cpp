@@ -65,6 +65,10 @@ class FakeLookups : public SetupLookups {
     askedFor.push_back(stationId);
     return directions;
   }
+
+  PlatformListResult platforms(const BoardSelection& /*selection*/) override {
+    return StationPlatforms{};
+  }
 };
 
 class FakeBackend : public SettingsBackend {
