@@ -63,7 +63,7 @@ class BoardController {
     }
     DepartureBoard board{lastGood_->stopName, lastGood_->timestamp,
                          selectDepartures(lastGood_->departures, platforms_, now, view_.rows())};
-    if (failed && board.departures.empty()) {
+    if (failed && board.departures.empty() && !mayStayEmpty(*lastGood_, now)) {
       lastGood_.reset();
       view_.renderNoConnection(now, refresh);
       return;
@@ -71,6 +71,12 @@ class BoardController {
     std::optional<time_t> staleSince;
     if (failed && now - lastGoodAt_ > kStaleAfter) staleSince = lastGoodAt_;
     view_.render(board, now, staleSince, refresh);
+  }
+
+  // A board that was empty when fetched has no Departures to run out of: it waits like any other.
+  bool mayStayEmpty(const DepartureBoard& board, time_t now) const {
+    return now - lastGoodAt_ <= kStaleAfter &&
+           selectDepartures(board.departures, platforms_, lastGoodAt_, 1).empty();
   }
 
   DepartureProvider& provider_;

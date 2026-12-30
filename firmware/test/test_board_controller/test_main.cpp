@@ -252,12 +252,27 @@ void test_successful_fetch_without_departures_renders_empty_board_not_no_connect
   TEST_ASSERT_EQUAL(0, view.lastRoutes.size());
 }
 
-void test_failed_fetch_after_empty_board_shows_no_connection() {
+void test_failed_fetch_within_three_minutes_of_an_empty_board_keeps_it_unmarked() {
   provider.result = boardWith({});
   BoardController controller(provider, view, clock_, {});
   controller.tick();
 
-  clock_.current = NOON + 60;
+  clock_.current = NOON + 3 * 60;
+  provider.result = FetchError{"boom"};
+  controller.tick();
+
+  TEST_ASSERT_EQUAL(0, view.noConnections);
+  TEST_ASSERT_EQUAL(2, view.renders);
+  TEST_ASSERT_EQUAL(0, view.lastRoutes.size());
+  TEST_ASSERT_FALSE(view.lastStaleSince.has_value());
+}
+
+void test_failed_fetch_three_minutes_after_an_empty_board_shows_no_connection() {
+  provider.result = boardWith({});
+  BoardController controller(provider, view, clock_, {});
+  controller.tick();
+
+  clock_.current = NOON + 3 * 60 + 1;
   provider.result = FetchError{"boom"};
   controller.tick();
 
@@ -265,7 +280,7 @@ void test_failed_fetch_after_empty_board_shows_no_connection() {
   TEST_ASSERT_TRUE(view.lastWasNoConnection);
 }
 
-void test_failed_fetch_when_only_other_platforms_remain_shows_no_connection() {
+void test_failed_fetch_when_only_other_platforms_remain_keeps_the_empty_board_at_first() {
   Departure other = scheduledAt("B", NOON + 5 * 60);
   other.platformCode = "2";
   provider.result = boardWith({other});
@@ -276,7 +291,8 @@ void test_failed_fetch_when_only_other_platforms_remain_shows_no_connection() {
   provider.result = FetchError{"boom"};
   controller.tick();
 
-  TEST_ASSERT_EQUAL(1, view.noConnections);
+  TEST_ASSERT_EQUAL(0, view.noConnections);
+  TEST_ASSERT_EQUAL(2, view.renders);
 }
 
 void test_failed_fetch_without_good_board_after_failures_keeps_showing_no_connection() {
@@ -487,8 +503,9 @@ int main() {
   RUN_TEST(test_last_good_board_shows_no_connection_once_its_last_departure_has_left);
   RUN_TEST(test_departure_in_the_current_minute_keeps_last_good_board_on_screen);
   RUN_TEST(test_successful_fetch_without_departures_renders_empty_board_not_no_connection);
-  RUN_TEST(test_failed_fetch_after_empty_board_shows_no_connection);
-  RUN_TEST(test_failed_fetch_when_only_other_platforms_remain_shows_no_connection);
+  RUN_TEST(test_failed_fetch_within_three_minutes_of_an_empty_board_keeps_it_unmarked);
+  RUN_TEST(test_failed_fetch_three_minutes_after_an_empty_board_shows_no_connection);
+  RUN_TEST(test_failed_fetch_when_only_other_platforms_remain_keeps_the_empty_board_at_first);
   RUN_TEST(test_failed_fetch_without_good_board_after_failures_keeps_showing_no_connection);
   RUN_TEST(test_failure_without_good_board_shows_no_connection);
   RUN_TEST(test_recovery_after_failure_renders_fresh_board);
