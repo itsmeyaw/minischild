@@ -47,7 +47,7 @@ void test_falls_back_to_the_location_name_without_a_matching_assigned_stop() {
   StopNameResult result = parseMvvStopName(
       R"({"locations":[{"id":"de:09162:2","name":"München, Marienplatz","assignedStops":[{"id":"de:09162:9","name":"Other"}]}]})",
       "de:09162:2");
-  TEST_ASSERT_EQUAL_STRING("München, Marienplatz", nameFrom(result).c_str());
+  TEST_ASSERT_EQUAL_STRING("Marienplatz", nameFrom(result).c_str());
 }
 
 void test_no_matching_location_is_a_fetch_error() {
