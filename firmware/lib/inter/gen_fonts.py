@@ -24,7 +24,9 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 
 INTER_VERSION = "4.1"
-INTER_URL = f"https://github.com/rsms/inter/releases/download/v{INTER_VERSION}/Inter-{INTER_VERSION}.zip"
+INTER_URL = (
+    f"https://github.com/rsms/inter/releases/download/v{INTER_VERSION}/Inter-{INTER_VERSION}.zip"
+)
 INTER_SHA256 = "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e"
 LV_FONT_CONV = "lv_font_conv@1.5.3"
 # Basic Latin, Latin-1, Latin Extended-A, plus – ’ “ ” „ … → −
@@ -51,10 +53,7 @@ TNUM_CODES = list(range(0x30, 0x3A)) + [0x3A, 0x2B, 0x2212]  # 0-9 : + −
 
 def fetch(work: Path) -> Path:
     zip_path = work / f"Inter-{INTER_VERSION}.zip"
-    if (
-        not zip_path.exists()
-        or hashlib.sha256(zip_path.read_bytes()).hexdigest() != INTER_SHA256
-    ):
+    if not zip_path.exists() or hashlib.sha256(zip_path.read_bytes()).hexdigest() != INTER_SHA256:
         work.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(INTER_URL, zip_path)
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
