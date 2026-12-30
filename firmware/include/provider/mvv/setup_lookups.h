@@ -10,6 +10,7 @@ class MvvSetupLookups : public SetupLookups {
   explicit MvvSetupLookups(HttpGet& http) : http_(http) {}
 
   StationSearchResult searchStations(const std::string& text) override;
+  RouteDirectionListResult routeDirections(const std::string& stationId) override;
 
  private:
   HttpGet& http_;
