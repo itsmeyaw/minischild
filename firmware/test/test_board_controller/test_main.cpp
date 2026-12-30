@@ -1,6 +1,6 @@
 #include <unity.h>
 
-#include <deque>
+#include <list>
 #include <optional>
 #include <string>
 #include <vector>
@@ -84,7 +84,7 @@ class FakeClock : public Clock {
 // A runner whose jobs finish only when the test says so.
 class HeldRunner : public JobRunner {
  public:
-  std::deque<Job> jobs;
+  std::list<Job> jobs;
 
   void run(Job job) override { jobs.push_back(std::move(job)); }
   void poll() override {}
