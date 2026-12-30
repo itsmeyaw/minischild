@@ -5,6 +5,7 @@
 #include <variant>
 #include <vector>
 
+#include "fixture.h"
 #include "provider/mvv/departure_provider.h"
 #include "provider/mvv/departures_url.h"
 
@@ -160,6 +161,48 @@ void test_the_header_name_leaves_out_munich_wherever_it_comes_from() {
   TEST_ASSERT_EQUAL_STRING("Marienplatz", boardOf(provider.fetch()).stopName.c_str());
 }
 
+// MVV now and then sends just the first 5 Departures of its answer.
+static size_t departuresShown(std::list<HttpResult> answers, size_t requests) {
+  http.answers = std::move(answers);
+  MvvDepartureProvider provider(http, kStation, directions());
+
+  const DepartureBoard board = boardOf(provider.fetch());
+
+  TEST_ASSERT_EQUAL(requests, http.urls.size());
+  TEST_ASSERT_EQUAL_STRING(http.urls.front().c_str(), http.urls.back().c_str());
+  return board.departures.size();
+}
+
+void test_an_answer_of_5_is_asked_for_again_and_the_longer_one_shown() {
+  // One of the 5 is sent twice, which leaves 4: MVV's count is what tells.
+  TEST_ASSERT_EQUAL(8, departuresShown({std::string(kShortAnswer), std::string(kFullAnswer)}, 2));
+}
+
+void test_an_answer_of_5_stays_when_asking_again_fails() {
+  for (const HttpResult& again :
+       {HttpResult{FetchError{"HTTP 503"}}, HttpResult{std::string(R"({"error":"down"})")},
+        HttpResult{std::string(R"({"departures":[)")},
+        HttpResult{std::string(R"({"error":"down","departures":[{},{},{},{},{},{}]})")}}) {
+    http = FakeHttp{};
+    TEST_ASSERT_EQUAL(4, departuresShown({std::string(kShortAnswer), again}, 2));
+  }
+}
+
+// A Station can have just 5 left: that costs one request more, and no further one.
+void test_an_answer_of_5_is_asked_for_only_once_more() {
+  TEST_ASSERT_EQUAL(
+      4, departuresShown(
+             {std::string(kShortAnswer), std::string(kShortAnswer), std::string(kFullAnswer)}, 2));
+}
+
+void test_a_shorter_second_answer_does_not_replace_the_first() {
+  TEST_ASSERT_EQUAL(4, departuresShown({std::string(kShortAnswer), std::string(kNoDeparture)}, 2));
+}
+
+void test_an_answer_of_another_length_is_not_asked_for_again() {
+  TEST_ASSERT_EQUAL(8, departuresShown({std::string(kFullAnswer)}, 1));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_requests_the_departures_of_the_station_and_route_directions);
@@ -171,5 +214,10 @@ int main() {
   RUN_TEST(test_request_errors_and_bad_answers_are_the_fetch_error);
   RUN_TEST(test_select_asks_for_the_new_station_and_forgets_what_it_looked_up);
   RUN_TEST(test_the_header_name_leaves_out_munich_wherever_it_comes_from);
+  RUN_TEST(test_an_answer_of_5_is_asked_for_again_and_the_longer_one_shown);
+  RUN_TEST(test_an_answer_of_5_stays_when_asking_again_fails);
+  RUN_TEST(test_an_answer_of_5_is_asked_for_only_once_more);
+  RUN_TEST(test_a_shorter_second_answer_does_not_replace_the_first);
+  RUN_TEST(test_an_answer_of_another_length_is_not_asked_for_again);
   return UNITY_END();
 }

@@ -81,8 +81,9 @@ inline FetchResult toDepartureBoard(JsonObjectConst root, time_t now) {
   return board;
 }
 
+// sent, if given, is set to how many Departures MVV sent, the exact duplicates included.
 template <typename TInput>
-FetchResult parseMvvDepartures(TInput&& input, time_t now) {
+FetchResult parseMvvDepartures(TInput&& input, time_t now, size_t* sent = nullptr) {
   JsonDocument filter;
   filter["error"] = true;
   filter["departures"][0]["line"]["number"] = true;
@@ -95,5 +96,6 @@ FetchResult parseMvvDepartures(TInput&& input, time_t now) {
   JsonDocument doc;
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter));
   if (err) return FetchError{"MVV JSON: " + std::string(err.c_str())};
+  if (sent) *sent = doc["departures"].size();
   return toDepartureBoard(doc.as<JsonObjectConst>(), now);
 }
