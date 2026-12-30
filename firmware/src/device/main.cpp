@@ -13,9 +13,12 @@
 #include "device/arduino_wifi.h"
 #include "device/backlight.h"
 #include "device/keep_wifi.h"
+#include "device/update.h"
 #include "settings/nvs_settings_backend.h"
 #include "settings/settings_store.h"
 #include "setup.h"
+#include "update/update_message.h"
+#include "update/updater.h"
 #include "update_key.h"
 #include "util/thread_runner.h"
 #include "util/wipe.h"
@@ -37,6 +40,10 @@ std::optional<ThreadRunner> runner;  // made in setup(), its thread needs the sc
 std::optional<ArduinoWifi> wifi;     // made in setup(), the WiFi needs it too
 std::optional<BoardController> controller;
 std::optional<SetupScreens> setupScreens;
+ArduinoUpdateSource updateSource;
+UpdateTrial trial;
+std::optional<Updater> updater;  // made in setup(), it runs on the runner
+std::optional<UpdateState> updateLogged;
 ConnectionWatchdog watchdog;
 bool timeRequested = false;
 std::optional<unsigned long> memoryLoggedAt;
@@ -51,6 +58,29 @@ void connect() {
   if (!timeRequested && WiFi.status() == WL_CONNECTED) {
     configTzTime(kMunichTimeZone, "pool.ntp.org", "time.nist.gov");
     timeRequested = true;
+  }
+}
+
+// Looks for a newer version when it is time, and restarts into an installed one.
+void runUpdates() {
+  const time_t now = systemClock.now();
+  // Not on trial: the version to go back to would be written over.
+  const bool mayStart = clockIsSet(now) && WiFi.status() == WL_CONNECTED &&
+                        !setupScreens->isOpen() && !trial.onTrial();
+  updater->tick(now, mayStart, esp_random());
+  const UpdateStatus status = updater->status();
+  if (updateLogged != status.state) {
+    updateLogged = status.state;
+    const UpdateMessage message = updateMessage(status);
+    if (!message.text.empty()) {
+      Serial.printf("Update: %s%s%s\n", message.text.c_str(), message.detail.empty() ? "" : " - ",
+                    message.detail.c_str());
+    }
+  }
+  // Not in the middle of what the owner is doing.
+  if (updater->restartDue() && !setupScreens->isOpen()) {
+    Serial.println("Update: restarting");
+    ESP.restart();
   }
 }
 
@@ -72,6 +102,7 @@ void setup() {
   Serial.begin(115200);
   Serial.printf("Minischild firmware %s\n", FIRMWARE_VERSION);
   Serial.printf("Public key for updates:\n%s", *kUpdatePublicKey ? kUpdatePublicKey : "none\n");
+  const std::string undone = trial.begin(FIRMWARE_VERSION);
   // The clock keeps the time over a restart, the time zone does not.
   setenv("TZ", kMunichTimeZone, 1);
   tzset();
@@ -88,6 +119,8 @@ void setup() {
   setupScreens.emplace(
       SetupServices{setupLookups(), *runner, *wifi, settingsStore, systemClock, backlight},
       *controller, view);
+  updater.emplace(updateSource, *runner,
+                  Firmware{FIRMWARE_VERSION, *kUpdatePublicKey != '\0', undone});
   // Drawn only now that the brightness and the colours are those of the time of day.
   view.renderStarting();
   lv_timer_handler();
@@ -95,6 +128,7 @@ void setup() {
 
 void loop() {
   connect();
+  if (trial.onTrial() && WiFi.status() == WL_CONNECTED) trial.confirm();
   runner->poll();
   if (clockIsSet(systemClock.now()) && !setupScreens->isFirstStart()) {
     if (const std::optional<FetchError> error = controller->tick()) {
@@ -105,6 +139,7 @@ void loop() {
   if (const std::optional<FetchError> error = setupScreens->takeError()) {
     Serial.printf("Setup lookup: %s\n", error->message.c_str());
   }
+  runUpdates();
   logMemoryEveryMinute();
   delay(5);
 }
