@@ -71,3 +71,10 @@ inline std::string mvvStopFinderUrl(const std::string& stationId) {
          "&type_sf=stop&name_sf=" +
          mvv_url_detail::percentEncode(stationId);
 }
+
+// URL of the MVV stop finder's search for Stations by name. Its two "any" limits are undocumented.
+inline std::string mvvStationSearchUrl(const std::string& text) {
+  return "https://efa.mvv-muenchen.de/ng/XML_STOPFINDER_REQUEST?outputFormat=rapidJSON"
+         "&type_sf=any&anyObjFilter_sf=2&anyMaxSizeHitList=20&name_sf=" +
+         mvv_url_detail::percentEncode(text);
+}
