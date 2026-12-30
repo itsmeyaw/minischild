@@ -22,7 +22,7 @@ inline FetchResult toDepartureBoard(JsonObjectConst root, time_t now) {
         sscanf(dep["departurePlanned"] | "", "%d:%d", &hour, &minute) != 2) {
       continue;
     }
-    // The process TZ is Europe/Berlin (set in main.cpp), so mktime reads these as local time.
+    // The process TZ is Munich's (kMunichTimeZone), so mktime reads these as local time.
     tm scheduled{};
     scheduled.tm_year = year - 1900;
     scheduled.tm_mon = month - 1;
