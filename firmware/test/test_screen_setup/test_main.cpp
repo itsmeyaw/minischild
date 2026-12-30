@@ -28,13 +28,16 @@ class FakeProvider : public DepartureProvider {
   bool offline = false;
   std::vector<BoardSelection> selections;
   int fetches = 0;
+  std::vector<Departure> more;  // besides the one on Platform 1
 
   FetchResult fetch() override {
     fetches++;
     if (offline) return FetchError{"offline"};
     const Departure departure{"U3",        "Moosach", "1", NOW + 120, ScheduleRelationship::NoData,
                               std::nullopt};
-    return DepartureBoard{station, NOW, {departure}};
+    std::vector<Departure> departures{departure};
+    departures.insert(departures.end(), more.begin(), more.end());
+    return DepartureBoard{station, NOW, departures};
   }
   void select(const BoardSelection& selection) override { selections.push_back(selection); }
 };
@@ -66,8 +69,12 @@ class FakeLookups : public SetupLookups {
     return directions;
   }
 
-  PlatformListResult platforms(const BoardSelection& /*selection*/) override {
-    return StationPlatforms{};
+  PlatformListResult due = StationPlatforms{};
+  std::vector<BoardSelection> askedPlatformsFor;
+
+  PlatformListResult platforms(const BoardSelection& selection) override {
+    askedPlatformsFor.push_back(selection);
+    return due;
   }
 };
 
@@ -1384,6 +1391,193 @@ void test_a_long_list_scrolls_without_choosing_and_shortens_long_names() {
   assertShows(kOneChosen);
 }
 
+static void tapPlatformSetting() { MemoryScreen::tap(240, 234); }
+
+// The rows below the two lines that say which Platforms are listed.
+static void tapPlatform(int index) { MemoryScreen::tap(240, 160 + 44 * index); }
+
+static void openPlatforms(std::vector<std::string> saved = {"2"},
+                          std::vector<std::string> routeDirections = {}) {
+  Settings settings = storedSettings();
+  settings.boardSelection.routeDirectionIds = std::move(routeDirections);
+  settings.boardSelection.platforms = std::move(saved);
+  TEST_ASSERT_TRUE(f->settings.save(settings));
+  openSettings();
+  tapPlatformSetting();
+}
+
+static StationPlatforms someDue() { return {{"U-Bahn Gleis 1", "10", "Pos. 3", "2", "1"}, false}; }
+
+static std::string savedPlatforms() {
+  std::string all;
+  for (const std::string& name : f->settings.load().boardSelection.platforms) all += name + "|";
+  return all;
+}
+
+static const char* const kDueSoon = "From the next departures at this Station.";
+static const char* const kDueOfYours = "From your Route Directions' next departures.";
+static const char* const kMissing = "Missing one? Look again when it is in use.";
+static const char* const kHidesUnnamed = "Choosing hides departures without a Platform.";
+
+void test_the_settings_say_how_many_platforms_are_chosen() {
+  openSettings();
+  assertShows("Platforms");
+  assertShows("1 chosen");
+  tapBack();
+
+  Settings settings = storedSettings();
+  settings.boardSelection.platforms.clear();
+  f->settings.save(settings);
+  openSettings();
+
+  assertShows("All");
+  assertImage("settings_no_platforms");
+}
+
+void test_platforms_are_listed_in_order_with_the_chosen_one_marked() {
+  f->lookups.due = someDue();
+
+  openPlatforms();
+
+  TEST_ASSERT_EQUAL_STRING("de:09162:2", f->lookups.askedPlatformsFor.at(0).stationId.c_str());
+  const std::string shown = joined();
+  TEST_ASSERT_TRUE_MESSAGE(shown.find("|1|2|10|Pos. 3|U-Bahn Gleis 1|") != std::string::npos,
+                           shown.c_str());
+  assertShows(kOneChosen);
+  assertShows(kDueSoon);
+  assertShows(kMissing);
+  assertHides(kHidesUnnamed);
+  assertHides("No departure soon");
+  assertImage("platforms");
+}
+
+void test_no_platform_chosen_means_all() {
+  f->lookups.due = someDue();
+
+  openPlatforms({});
+
+  assertShows(kNoneChosen);
+  assertImage("platforms_none_chosen");
+}
+
+void test_a_chosen_platform_without_a_departure_soon_stays_listed_and_saved() {
+  f->lookups.due = StationPlatforms{{"1", "2"}, true};
+
+  openPlatforms({"Pos. 3", "2"}, {"swm:010U3:G:H"});
+
+  TEST_ASSERT_EQUAL_STRING("swm:010U3:G:H",
+                           f->lookups.askedPlatformsFor.at(0).routeDirectionIds.at(0).c_str());
+  assertShows("Pos. 3");
+  assertShows("No departure soon");
+  assertShows(kDueOfYours);
+  assertShows(kTwoChosen);
+  assertImage("platforms_unseen");
+  MemoryScreen::wait(50);
+  tapSave();
+  TEST_ASSERT_EQUAL_STRING("2|Pos. 3|", savedPlatforms().c_str());
+}
+
+void test_saving_platforms_changes_the_board_at_once_and_nothing_else() {
+  f->lookups.due = StationPlatforms{{"1", "2"}, false};
+  f->provider.more = {
+      {"S1", "Freising", "2", NOW + 300, ScheduleRelationship::NoData, std::nullopt}};
+  openPlatforms({}, {"swm:010U3:G:H"});
+  const int fetches = f->provider.fetches;
+
+  tapPlatform(1);
+  tapSave();
+  f->controller.tick();
+  MemoryScreen::wait(50);
+
+  TEST_ASSERT_EQUAL_STRING("2|", savedPlatforms().c_str());
+  const Settings saved = f->settings.load();
+  TEST_ASSERT_EQUAL_STRING("de:09162:2", saved.boardSelection.stationId.c_str());
+  TEST_ASSERT_EQUAL_STRING("swm:010U3:G:H", saved.boardSelection.routeDirectionIds.at(0).c_str());
+  assertStored("home", "secret123");
+  TEST_ASSERT_EQUAL(fetches + 1, f->provider.fetches);
+  assertShows("Freising");
+  assertHides("Moosach");
+}
+
+void test_says_that_there_are_no_platforms_to_choose() {
+  f->lookups.due = StationPlatforms{{}, true};
+
+  openPlatforms({});
+
+  assertShows("No Platforms to choose right now");
+  assertShows(kDueSoon);
+  assertShows(kMissing);
+  assertHides("Save");
+  assertImage("platforms_empty");
+}
+
+void test_says_that_it_is_loading_platforms() {
+  f->runner.holding = true;
+
+  openPlatforms();
+
+  assertShows("Loading Platforms\u2026");
+  assertHides("Save");
+  assertImage("platforms_loading");
+}
+
+void test_platforms_without_a_connection_can_be_tried_again() {
+  f->lookups.due = FetchError{"offline"};
+  openPlatforms();
+
+  assertShows("No connection, tap Retry to try again");
+  assertImage("platforms_no_connection");
+  TEST_ASSERT_EQUAL_STRING("offline", loggedError().c_str());
+
+  f->lookups.due = someDue();
+  tapSave();
+  assertShows("Pos. 3");
+}
+
+void test_leaving_platforms_changes_nothing() {
+  f->lookups.due = someDue();
+  openPlatforms();
+  tapPlatform(0);
+  tapBack();
+  tapPlatformSetting();
+  assertShows(kOneChosen);
+  tapPlatform(0);
+  MemoryScreen::wait(121 * 1000);
+
+  assertHides("Platforms");
+  TEST_ASSERT_EQUAL_STRING("2|", savedPlatforms().c_str());
+  TEST_ASSERT_TRUE(f->provider.selections.empty());
+}
+
+void test_platforms_that_cannot_be_saved_say_so() {
+  f->lookups.due = someDue();
+  openPlatforms();
+  f->backend.broken = true;
+  tapPlatform(0);
+
+  tapSave();
+
+  assertShows("Could not save, the choice is unchanged");
+  assertImage("platforms_save_failed");
+  TEST_ASSERT_EQUAL_STRING("2|", savedPlatforms().c_str());
+  TEST_ASSERT_TRUE(f->provider.selections.empty());
+}
+
+void test_many_platforms_with_long_names_scroll() {
+  StationPlatforms many{{"Bstg. 1 am Zentralen Omnibusbahnhof vor dem Haupteingang West"}, true};
+  for (int i = 1; i <= 20; i++) many.names.push_back("Pos. " + std::to_string(i));
+  f->lookups.due = many;
+  openPlatforms({});
+  assertHides("Pos. 20");
+  assertImage("platforms_long");
+
+  for (int i = 0; i < 10; i++) MemoryScreen::drag(240, 290, 100);
+
+  assertShows("Pos. 20");
+  assertShows(kNoneChosen);
+  assertImage("platforms_end");
+}
+
 int main() {
   // Munich time, spelt out in the rule so that macOS and Linux agree.
   setenv("TZ", kMunichTimeZone, 1);
@@ -1459,5 +1653,16 @@ int main() {
   RUN_TEST(test_route_directions_of_the_station_left_behind_are_never_shown);
   RUN_TEST(test_route_directions_that_cannot_be_saved_say_so);
   RUN_TEST(test_a_long_list_scrolls_without_choosing_and_shortens_long_names);
+  RUN_TEST(test_the_settings_say_how_many_platforms_are_chosen);
+  RUN_TEST(test_platforms_are_listed_in_order_with_the_chosen_one_marked);
+  RUN_TEST(test_no_platform_chosen_means_all);
+  RUN_TEST(test_a_chosen_platform_without_a_departure_soon_stays_listed_and_saved);
+  RUN_TEST(test_saving_platforms_changes_the_board_at_once_and_nothing_else);
+  RUN_TEST(test_says_that_there_are_no_platforms_to_choose);
+  RUN_TEST(test_says_that_it_is_loading_platforms);
+  RUN_TEST(test_platforms_without_a_connection_can_be_tried_again);
+  RUN_TEST(test_leaving_platforms_changes_nothing);
+  RUN_TEST(test_platforms_that_cannot_be_saved_say_so);
+  RUN_TEST(test_many_platforms_with_long_names_scroll);
   return UNITY_END();
 }

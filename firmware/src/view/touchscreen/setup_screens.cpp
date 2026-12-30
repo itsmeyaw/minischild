@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "platforms_screen.h"
 #include "route_directions_screen.h"
 #include "station_screen.h"
 #include "util/wipe.h"
@@ -29,6 +30,11 @@ void setting(lv_obj_t* list, int32_t index, const std::string& name, const std::
   const int32_t width = std::min(textWidth(value, &inter_regular_20), kTextRight - left);
   fittedLabel(row, {&inter_regular_20, kDim}, value,
               {kTextRight - width, kTextRight, kSettingRowBaseline});
+}
+
+// What a list to choose from is set to.
+std::string chosenOf(const std::vector<std::string>& list) {
+  return list.empty() ? "All" : std::to_string(list.size()) + " chosen";
 }
 }  // namespace
 
@@ -90,6 +96,7 @@ class SetupScreens::Screens {
   void emptyPage() {
     station_.reset();
     routes_.reset();
+    platforms_.reset();
     if (wifi_) {
       wifi_.reset();
       rejoin();  // also when the WiFi was left in the middle of a join
@@ -113,9 +120,10 @@ class SetupScreens::Screens {
     wipe(stored.wifiPassword);
     setting(list, 0, "WiFi", printableName(stored.wifiSsid), [this] { showWifi(); });
     setting(list, 1, "Station", board_.stationName(), [this] { showStation(); });
-    const size_t chosen = stored.boardSelection.routeDirectionIds.size();
-    setting(list, 2, "Route Directions", chosen == 0 ? "All" : std::to_string(chosen) + " chosen",
+    setting(list, 2, "Route Directions", chosenOf(stored.boardSelection.routeDirectionIds),
             [this] { showRouteDirections(); });
+    setting(list, 3, "Platforms", chosenOf(stored.boardSelection.platforms),
+            [this] { showPlatforms(); });
   }
 
   // Where a screen goes back to: the settings, or on a first start the step before.
@@ -176,21 +184,38 @@ class SetupScreens::Screens {
     return true;
   }
 
-  void showRouteDirections() {
-    emptyPage();
+  BoardSelection storedSelection() const {
     Settings stored = services_.settings.load();
     wipe(stored.wifiPassword);
-    routes_ = std::make_unique<RouteDirectionsScreen>(
-        page_, services_.lookups, services_.runner, stored.boardSelection,
-        RouteDirectionsScreen::Actions{
-            [this] { showSettings(); },
-            [this](const std::vector<std::string>& ids) { return chooseRouteDirections(ids); },
-            [this](const FetchError& error) { error_ = error; }});
+    return stored.boardSelection;
   }
 
-  bool chooseRouteDirections(const std::vector<std::string>& ids) {
+  void showRouteDirections() {
+    emptyPage();
+    routes_ = std::make_unique<RouteDirectionsScreen>(
+        page_, services_.lookups, services_.runner, storedSelection(),
+        RouteDirectionsScreen::Actions{[this] { showSettings(); },
+                                       [this](const std::vector<std::string>& ids) {
+                                         return chooseList(&BoardSelection::routeDirectionIds, ids);
+                                       },
+                                       [this](const FetchError& error) { error_ = error; }});
+  }
+
+  void showPlatforms() {
+    emptyPage();
+    platforms_ = std::make_unique<PlatformsScreen>(
+        page_, services_.lookups, services_.runner, storedSelection(),
+        PlatformsScreen::Actions{[this] { showSettings(); },
+                                 [this](const std::vector<std::string>& names) {
+                                   return chooseList(&BoardSelection::platforms, names);
+                                 },
+                                 [this](const FetchError& error) { error_ = error; }});
+  }
+
+  bool chooseList(std::vector<std::string> BoardSelection::* list,
+                  const std::vector<std::string>& values) {
     Settings chosen = services_.settings.load();
-    chosen.boardSelection.routeDirectionIds = ids;
+    chosen.boardSelection.*list = values;
     if (!apply(chosen)) return false;
     close();
     return true;
@@ -212,6 +237,7 @@ class SetupScreens::Screens {
   lv_obj_t* page_ = nullptr;    // the setup screen, over everything
   std::unique_ptr<StationScreen> station_;
   std::unique_ptr<RouteDirectionsScreen> routes_;
+  std::unique_ptr<PlatformsScreen> platforms_;
   std::unique_ptr<WifiScreen> wifi_;
   bool firstStart_ = false;
   bool hasNetwork_ = false;  // one is saved
