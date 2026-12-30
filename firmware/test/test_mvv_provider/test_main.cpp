@@ -1,6 +1,6 @@
 #include <unity.h>
 
-#include <deque>
+#include <list>
 #include <string>
 #include <variant>
 #include <vector>
@@ -22,7 +22,7 @@ static const char* const kStopName = R"({"locations":[{"id":"de:09162:2","name":
 // Answers requests in the order given and remembers what was asked for.
 class FakeHttp : public HttpGet {
  public:
-  std::deque<HttpResult> answers;
+  std::list<HttpResult> answers;
   std::vector<std::string> urls;
 
   HttpResult get(const std::string& url) override {
