@@ -38,6 +38,34 @@ void test_maps_route_headsign_platform_and_station() {
   TEST_ASSERT_EQUAL_STRING("U-Bahn Gleis 1", d.platformCode.c_str());
 }
 
+static std::string s1At(const std::string& planned, const std::string& live,
+                        const std::string& track) {
+  return R"({"line":{"number":"S1"},"direction":"Leuchtenbergring","departureDate":"20261019",)"
+         R"("departurePlanned":")" +
+         planned + R"(","departureLive":")" + live + R"(","track":")" + track + R"("})";
+}
+
+void test_departure_sent_twice_shows_once() {
+  const std::string json = R"({"departures":[)" + s1At("23:33", "23:35", "1") + "," +
+                           s1At("23:33", "23:35", "1") + "," + s1At("23:33", "23:35", "2") + "," +
+                           s1At("23:53", "23:53", "1") + "," + s1At("23:33", "23:35", "1") + "]}";
+
+  const DepartureBoard board = boardFrom(parseMvvDepartures(json, NOW));
+
+  TEST_ASSERT_EQUAL(3, board.departures.size());
+  TEST_ASSERT_EQUAL_STRING("1", board.departures[0].platformCode.c_str());
+  TEST_ASSERT_EQUAL_STRING("2", board.departures[1].platformCode.c_str());
+  TEST_ASSERT_EQUAL(20 * 60, board.departures[2].scheduledDepartureTime -
+                                 board.departures[0].scheduledDepartureTime);
+}
+
+void test_canceled_departure_and_its_replacement_both_show() {
+  const std::string json = R"({"departures":[)" + s1At("23:33", "entfällt", "1") + "," +
+                           s1At("23:33", "23:33", "1") + "]}";
+
+  TEST_ASSERT_EQUAL(2, boardFrom(parseMvvDepartures(json, NOW)).departures.size());
+}
+
 static std::string routeNamed(const std::string& number) {
   const std::string json = R"({"departures":[{"line":{"number":")" + number +
                            R"("},"departureDate":"20261019","departurePlanned":"23:33"}]})";
@@ -142,6 +170,8 @@ void test_no_departures_gives_an_empty_board() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_maps_route_headsign_platform_and_station);
+  RUN_TEST(test_departure_sent_twice_shows_once);
+  RUN_TEST(test_canceled_departure_and_its_replacement_both_show);
   RUN_TEST(test_schienenersatzverkehr_is_abbreviated_to_sev);
   RUN_TEST(test_long_route_names_show_as_riders_know_them);
   RUN_TEST(test_on_time_departure_has_zero_delay);
