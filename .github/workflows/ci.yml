@@ -41,5 +41,4 @@ jobs:
       - name: Build firmware
         run: |
           cp include/config.example.h include/config.h
-          pio run -e esp32dev
           pio run -e fnk0104s
