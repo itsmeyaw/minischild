@@ -34,6 +34,7 @@ struct Fixture {
   MemoryScreen screen;
   FakeProvider provider;
   FakeClock clock;
+  ImmediateRunner runner;
   TouchscreenBoardView view;
 };
 
@@ -75,7 +76,7 @@ static std::vector<Departure> designDepartures() {
 
 static void show(std::vector<Departure> departures, const char* station = "Marienplatz") {
   f->provider.result = DepartureBoard{station, f->clock.current, std::move(departures)};
-  BoardController(f->provider, f->view, f->clock, {}).tick();
+  BoardController(f->provider, f->view, f->clock, f->runner, {}).tick();
 }
 
 static void assertTexts(const std::vector<std::string>& expected) {
@@ -171,7 +172,7 @@ void test_no_departures_says_so() {
 void test_old_data_shows_clock_times_and_the_last_update() {
   f->clock.current = NOW - 11 * 60;
   f->provider.result = DepartureBoard{"Marienplatz", f->clock.current, designDepartures()};
-  BoardController controller(f->provider, f->view, f->clock, {});
+  BoardController controller(f->provider, f->view, f->clock, f->runner, {});
   controller.tick();
 
   f->clock.current = NOW;
@@ -206,7 +207,7 @@ void test_old_data_shows_clock_times_and_the_last_update() {
 }
 
 void test_no_connection_says_the_device_keeps_trying() {
-  BoardController(f->provider, f->view, f->clock, {}).tick();
+  BoardController(f->provider, f->view, f->clock, f->runner, {}).tick();
 
   assertTexts({"14:32", "Tue 29 Dec", "No connection, still trying"});
   assertImage("no_connection");
