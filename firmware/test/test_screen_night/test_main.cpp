@@ -289,6 +289,127 @@ void test_a_setup_screen_stays_bright_until_it_is_left() {
   TEST_ASSERT_EQUAL(20, f->backlight.percent());
 }
 
+static void openSettings() {
+  tapBoard();
+  tapSettingsButton();
+}
+
+static void tapBrightnessRow() {
+  MemoryScreen::tap(240, 268);
+  MemoryScreen::wait(200);
+}
+
+static void openBrightness() {
+  openSettings();
+  tapBrightnessRow();
+}
+
+// The steps 0 to 8 of the day level and of the night level.
+static void tapDayStep(int step) {
+  MemoryScreen::tap(48 + 48 * step, 114);
+  MemoryScreen::wait(50);
+}
+static void tapNightStep(int step) {
+  MemoryScreen::tap(48 + 48 * step, 210);
+  MemoryScreen::wait(50);
+}
+static void tapBack() {
+  MemoryScreen::tap(24, 26);
+  MemoryScreen::wait(200);
+}
+static void tapSave() {
+  MemoryScreen::tap(404, 26);
+  MemoryScreen::wait(200);
+}
+
+void test_brightness_shows_both_levels() {
+  startAt(NOW);
+  openSettings();
+  TEST_ASSERT_TRUE(shows("80%, night 20%"));
+  tapBrightnessRow();
+
+  TEST_ASSERT_TRUE(shows("80%"));
+  TEST_ASSERT_TRUE(shows("20%"));
+  TEST_ASSERT_EQUAL(80, f->backlight.percent());
+  assertImage("brightness");
+  TEST_ASSERT_GREATER_OR_EQUAL_INT(44, MemoryScreen::smallestTouchHeight());
+}
+
+// Also at noon: the level being set is the one on the screen.
+void test_the_screen_shows_the_level_being_set() {
+  startAt(NOW);
+  openBrightness();
+
+  tapNightStep(1);
+  TEST_ASSERT_EQUAL(8, f->backlight.percent());
+  TEST_ASSERT_TRUE(shows("8%"));
+  tapDayStep(8);
+  TEST_ASSERT_EQUAL(100, f->backlight.percent());
+  MemoryScreen::wait(5000);
+  TEST_ASSERT_EQUAL(100, f->backlight.percent());
+}
+
+void test_the_lowest_step_is_the_lowest_readable_level() {
+  startAt(NOW);
+  openBrightness();
+
+  tapDayStep(0);
+
+  TEST_ASSERT_EQUAL(kMinBacklight, f->backlight.percent());
+  assertImage("brightness_lowest");
+}
+
+void test_leaving_without_saving_restores_what_was() {
+  startAt(NOW);
+  openBrightness();
+  tapDayStep(0);
+
+  tapBack();
+  TEST_ASSERT_EQUAL(80, f->backlight.percent());
+
+  tapBrightnessRow();
+  TEST_ASSERT_TRUE(shows("80%"));
+  tapDayStep(0);
+  MemoryScreen::wait(121 * 1000);
+
+  TEST_ASSERT_FALSE(f->setup->isOpen());
+  TEST_ASSERT_EQUAL(80, f->backlight.percent());
+  TEST_ASSERT_EQUAL(80, f->settings.load().display.dayBacklight);
+}
+
+void test_saved_levels_are_kept_and_used() {
+  startAt(NOW);
+  openBrightness();
+  tapDayStep(6);
+  tapNightStep(0);
+
+  tapSave();
+
+  TEST_ASSERT_FALSE(f->setup->isOpen());
+  TEST_ASSERT_EQUAL(60, f->backlight.percent());
+  TEST_ASSERT_EQUAL(60, f->settings.load().display.dayBacklight);
+  TEST_ASSERT_EQUAL(5, f->settings.load().display.nightBacklight);
+  TEST_ASSERT_EQUAL_STRING("de:09162:2", f->settings.load().boardSelection.stationId.c_str());
+  moveClockTo(at(23, 0));
+  MemoryScreen::wait(31 * 1000);
+  TEST_ASSERT_EQUAL(5, f->backlight.percent());
+}
+
+void test_levels_that_cannot_be_saved_are_said_so() {
+  startAt(NOW);
+  openBrightness();
+  tapDayStep(6);
+  f->backend.broken = true;
+
+  tapSave();
+
+  TEST_ASSERT_TRUE(f->setup->isOpen());
+  TEST_ASSERT_TRUE(shows("Could not save, the brightness is unchanged"));
+  assertImage("brightness_save_failed");
+  tapBack();
+  TEST_ASSERT_EQUAL(80, f->backlight.percent());
+}
+
 int main() {
   // Munich time, spelt out in the rule so that macOS and Linux agree.
   setenv("TZ", kMunichTimeZone, 1);
@@ -305,5 +426,11 @@ int main() {
   RUN_TEST(test_a_drag_that_wakes_the_screen_does_nothing_else);
   RUN_TEST(test_it_is_night_again_30_seconds_after_the_last_touch);
   RUN_TEST(test_a_setup_screen_stays_bright_until_it_is_left);
+  RUN_TEST(test_brightness_shows_both_levels);
+  RUN_TEST(test_the_screen_shows_the_level_being_set);
+  RUN_TEST(test_the_lowest_step_is_the_lowest_readable_level);
+  RUN_TEST(test_leaving_without_saving_restores_what_was);
+  RUN_TEST(test_saved_levels_are_kept_and_used);
+  RUN_TEST(test_levels_that_cannot_be_saved_are_said_so);
   return UNITY_END();
 }

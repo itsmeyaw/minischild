@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "brightness_screen.h"
 #include "night_shift.h"
 #include "platforms_screen.h"
 #include "route_directions_screen.h"
@@ -21,16 +22,21 @@ using namespace widgets;
 constexpr uint32_t kButtonTime = 5 * 1000;   // ms the settings button stays
 constexpr uint32_t kSetupTime = 120 * 1000;  // ms without a touch before the board returns
 constexpr int32_t kListTop = 52;
+// Lower than other rows, so that the list's edge cuts through a row's words: there is more below.
+constexpr int32_t kRowHeight = 48;
+constexpr int32_t kRowBaseline = 31;
 
 // One setting: its name, and what it is now.
 void setting(lv_obj_t* list, int32_t index, const std::string& name, const std::string& value,
              std::function<void()> open) {
   lv_obj_t* row = settingRow(list, index, std::move(open));
-  label(row, {&inter_regular_22, kText}, name, kTextLeft, kSettingRowBaseline);
+  lv_obj_set_y(row, index * kRowHeight);
+  lv_obj_set_height(row, kRowHeight);
+  label(row, {&inter_regular_22, kText}, name, kTextLeft, kRowBaseline);
   const int32_t left = kTextLeft + textWidth(name, &inter_regular_22) + 24;
   const int32_t width = std::min(textWidth(value, &inter_regular_20), kTextRight - left);
   fittedLabel(row, {&inter_regular_20, kDim}, value,
-              {kTextRight - width, kTextRight, kSettingRowBaseline});
+              {kTextRight - width, kTextRight, kRowBaseline});
 }
 
 // What a list to choose from is set to.
@@ -101,7 +107,7 @@ class SetupScreens::Screens {
     }
   }
 
-  void updateNight() { night_.update(display_, isOpen()); }
+  void updateNight() { night_.update(display_, isOpen(), preview_); }
 
   void tick() {
     const uint32_t idle = lv_display_get_inactive_time(nullptr);
@@ -116,6 +122,8 @@ class SetupScreens::Screens {
     station_.reset();
     routes_.reset();
     platforms_.reset();
+    brightness_.reset();
+    preview_.reset();
     if (wifi_) {
       wifi_.reset();
       rejoin();  // also when the WiFi was left in the middle of a join
@@ -143,6 +151,34 @@ class SetupScreens::Screens {
             [this] { showRouteDirections(); });
     setting(list, 3, "Platforms", chosenOf(stored.boardSelection.platforms),
             [this] { showPlatforms(); });
+    setting(list, 4, "Brightness",
+            std::to_string(display_.dayBacklight) + "%, night " +
+                std::to_string(display_.nightBacklight) + "%",
+            [this] { showBrightness(); });
+  }
+
+  void showBrightness() {
+    emptyPage();
+    brightness_ = std::make_unique<BrightnessScreen>(
+        page_, display_,
+        BrightnessScreen::Actions{[this] { showSettings(); },
+                                  [this](int percent) {
+                                    preview_ = percent;
+                                    updateNight();
+                                  },
+                                  [this](const DisplaySettings& chosen) { return keep(chosen); }});
+  }
+
+  // Saves how the screen is to show, and goes back to the board; false if it could not be saved.
+  bool keep(const DisplaySettings& display) {
+    Settings chosen = services_.settings.load();
+    chosen.display = display;
+    const bool saved = services_.settings.save(chosen);
+    wipe(chosen.wifiPassword);
+    if (!saved) return false;
+    display_ = display;
+    close();
+    return true;
   }
 
   // Where a screen goes back to: the settings, or on a first start the step before.
@@ -258,6 +294,8 @@ class SetupScreens::Screens {
   std::unique_ptr<RouteDirectionsScreen> routes_;
   std::unique_ptr<PlatformsScreen> platforms_;
   std::unique_ptr<WifiScreen> wifi_;
+  std::unique_ptr<BrightnessScreen> brightness_;
+  std::optional<int> preview_;  // the level being chosen
   NightShift night_;
   DisplaySettings display_;   // as saved
   bool wakingTouch_ = false;  // the touch on the board began at night
