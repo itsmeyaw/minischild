@@ -247,11 +247,12 @@ void test_long_headsign_is_shortened_before_delay_and_minutes() {
 }
 
 void test_long_route_name_is_shortened_and_leaves_room_for_the_headsign() {
-  show({due("Lufthansa Express Bus", "Flughafen", 12, 3 * 60), due("Ruftaxi 8500", "Erding", 14)});
+  show({due("Sonderbus Oktoberfest", "Theresienwiese", 12, 3 * 60), due("LH-Bus", "Flughafen", 14),
+        due("SEV RB13", "Aichach", 15)});
 
   assertTexts({"14:32", "Tue 29 Dec", "Marienplatz",  //
-               "Lufthansa E\u2026", "min", "12", "+3", "Flughafen", "Ruftaxi 8500", "min", "14",
-               "Erding"});
+               "Sonderbus O\u2026", "min", "12", "+3", "Theresienwiese", "LH-Bus", "min", "14",
+               "Flughafen", "SEV RB13", "min", "15", "Aichach"});
   assertImage("long_route");
 }
 
