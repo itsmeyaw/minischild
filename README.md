@@ -53,7 +53,7 @@ No board needed. Install SDL2 (`brew install sdl2`; macOS already has libcurl), 
 pio run -e simulator -t exec
 ```
 
-A window shows the Device's 480x320 screen at double size, with live MVV Departures in Munich time. The mouse is the finger. The window cannot dim, so its title says how bright the screen would be. The first start asks for WiFi, then for a Station: the networks are made up, `Home` has the password `mypassword` and `Cafe` is open. Later, click the board, then Settings.
+A window shows the Device's 480x320 screen at double size, with live MVV Departures in Munich time. The mouse is the finger. The window cannot dim, so its title says how bright the screen would be. The first start asks for WiFi, then for a Station: the networks are made up, `Home` has the password `mypassword` and `Cafe` is open. Later, click the board, then Settings. Version, then Check finds a made-up update; nothing is downloaded.
 
 What you choose is kept in `firmware/simulator-settings.json` for the next start; delete it to see the first start again. To show a Station for one run without saving it, and without the first start, give its ID:
 
@@ -217,7 +217,9 @@ The run works out the version from the commits since the latest `vX.Y.Z` tag: a 
 
 If a run fails for a passing reason, re-run its failed jobs; after a fix on `main`, start a new run. A half-uploaded draft is replaced, a published Release never. Publishing also fails if a file in `.github/workflows/` changed on `main` after the run started, because GitHub does not let the run's token release the older commit: start a new run.
 
-A firmware reports the tag as its version. Any other build reports something like `v1.0.0-2-g1a2b3c4` or `v1.0.0-dirty`.
+A Device installs a newer Release by itself: it looks a minute after each start, and each night between 03:00 and 04:00 Munich time. Settings, then Version shows the installed version and checks at once. A new version that has not joined WiFi 10 minutes after its start, or that restarts before it has, is undone and not tried again.
+
+A firmware reports the tag as its version. Any other build reports something like `v1.0.0-2-g1a2b3c4` or `v1.0.0-dirty`, and never updates itself.
 
 If the build stops in `scripts/licenses.py`, a dependency changed: add its licence text in `firmware/licenses/` or the script, and only then list it.
 

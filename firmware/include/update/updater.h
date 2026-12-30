@@ -51,6 +51,13 @@ class Updater {
     });
   }
 
+  // Whether check() would do anything now.
+  bool canCheck() const {
+    return state_ != UpdateState::Development && state_ != UpdateState::NoKey &&
+           state_ != UpdateState::Checking && state_ != UpdateState::Installing &&
+           state_ != UpdateState::Installed;
+  }
+
   UpdateStatus status() const {
     if (state_ == UpdateState::Idle && isNewer(firmware_.undone, firmware_.version)) {
       return {UpdateState::Undone, firmware_.version, firmware_.undone};
@@ -66,12 +73,6 @@ class Updater {
     UpdateState state;
     std::optional<Manifest> manifest;  // with Installing
   };
-
-  bool canCheck() const {
-    return state_ != UpdateState::Development && state_ != UpdateState::NoKey &&
-           state_ != UpdateState::Checking && state_ != UpdateState::Installing &&
-           state_ != UpdateState::Installed;
-  }
 
   // Nothing in the manifest is looked at before its signature has been checked.
   static Found look(UpdateSource& source, const Firmware& firmware) {

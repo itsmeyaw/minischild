@@ -11,6 +11,7 @@
 #include "../immediate_runner.h"
 #include "board/board_controller.h"
 #include "settings/settings_store.h"
+#include "simulator/fake_update_source.h"
 #include "simulator/fake_wifi.h"
 #include "simulator/memory_screen.h"
 #include "view/touchscreen/setup_screens.h"
@@ -110,7 +111,8 @@ struct Fixture {
     settings.save(stored);
     wifi.current = stored.wifiSsid;
     setup = std::make_unique<SetupScreens>(
-        SetupServices{lookups, runner, wifi, settings, clock, backlight}, controller, view);
+        SetupServices{lookups, runner, wifi, settings, clock, backlight, updater}, controller,
+        view);
   }
 
   MemoryScreen screen;
@@ -122,6 +124,8 @@ struct Fixture {
   ImmediateRunner runner;
   FakeWifi wifi;
   SettingsStore settings{backend, {}};
+  FakeUpdateSource source;
+  Updater updater{source, runner, {"v1.0.0", true, ""}};
   TouchscreenBoardView view;
   BoardController controller{provider, view, clock, runner, {}};
   std::unique_ptr<SetupScreens> setup;
@@ -414,11 +418,11 @@ void test_levels_that_cannot_be_saved_are_said_so() {
   TEST_ASSERT_EQUAL(80, f->backlight.percent());
 }
 
-// The last row: it takes a scroll to see all of it.
+// Below the first screenful: it takes a scroll to see all of it.
 static void tapNightHoursRow() {
   MemoryScreen::drag(240, 250, 150);
   MemoryScreen::wait(200);
-  MemoryScreen::tap(240, 296);
+  MemoryScreen::tap(240, 248);
   MemoryScreen::wait(200);
 }
 

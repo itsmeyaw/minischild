@@ -14,6 +14,7 @@
 
 #include "board/board_controller.h"
 #include "settings/settings_store.h"
+#include "simulator/fake_update_source.h"
 #include "simulator/fake_wifi.h"
 #include "simulator/memory_screen.h"
 #include "view/touchscreen/setup_screens.h"
@@ -134,8 +135,11 @@ class FakeBacklight : public Backlight {
 
 // Everything one test uses, made anew for each.
 struct Fixture {
-  explicit Fixture(const Settings& defaults, std::optional<std::string> document = std::nullopt)
-      : backend{std::move(document)}, settings{backend, defaults} {
+  explicit Fixture(const Settings& defaults, std::optional<std::string> document = std::nullopt,
+                   const Firmware& firmware = {"v1.0.0", true, ""})
+      : backend{std::move(document)},
+        settings{backend, defaults},
+        updater{source, runner, firmware} {
     wifi.networks = {{"cafe", -60, WifiSecurity::Open},
                      {"home", -40, WifiSecurity::Password},
                      {"neighbour", -70, WifiSecurity::Password}};
@@ -152,11 +156,13 @@ struct Fixture {
   FakeWifi wifi;
   FakeBacklight backlight;
   SettingsStore settings;
+  FakeUpdateSource source;
+  Updater updater;
   TouchscreenBoardView view;
   BoardController controller{provider, view, clock, runner,
                              storedSettings().boardSelection.platforms};
   std::unique_ptr<SetupScreens> setup = std::make_unique<SetupScreens>(
-      SetupServices{lookups, runner, wifi, settings, clock, backlight}, controller, view);
+      SetupServices{lookups, runner, wifi, settings, clock, backlight, updater}, controller, view);
 };
 
 static std::unique_ptr<Fixture> f;
@@ -601,6 +607,182 @@ void test_long_names_fit_the_settings_list_and_the_text_field() {
   type(tooMuch);
   assertHides("M" + tooMuch.substr(1));
   assertImage("field_full");
+}
+
+// The last row: it takes a scroll to see all of it.
+static void scrollToLastSetting() {
+  MemoryScreen::drag(240, 250, 150);
+  MemoryScreen::wait(200);
+}
+static void tapVersionSetting() {
+  scrollToLastSetting();
+  MemoryScreen::tap(240, 296);
+}
+static void tapCheck() { MemoryScreen::tap(404, 26); }
+
+static void openVersionScreen() {
+  openSettings();
+  tapVersionSetting();
+}
+
+// Made anew with another firmware.
+static void restart(const Firmware& firmware) {
+  f.reset();
+  f = std::make_unique<Fixture>(storedSettings(), std::nullopt, firmware);
+  f->controller.tick();
+}
+
+// Presses Check, with a Release published, and waits for the screen to follow.
+static void check() {
+  tapCheck();
+  MemoryScreen::wait(200);
+}
+
+void test_settings_name_the_version() {
+  openSettings();
+  scrollToLastSetting();
+
+  assertShows("Version");
+  assertShows("v1.0.0");
+
+  tapVersionSetting();
+  assertShows("Installed");
+  assertShows("v1.0.0");
+  assertShows("Check");
+  assertImage("version");
+
+  tapBack();
+  assertShows("Settings");
+}
+
+void test_check_says_that_it_is_checking_and_then_that_it_is_up_to_date() {
+  f->source.publish("v1.0.0");
+  f->runner.holding = true;
+  openVersionScreen();
+  check();
+
+  assertShows("Checking\u2026");
+  assertImage("version_checking");
+
+  f->runner.start();
+  f->runner.applyNewest();
+  MemoryScreen::wait(200);
+  assertShows("Up to date");
+  assertImage("version_up_to_date");
+}
+
+void test_check_says_that_nothing_is_published() {
+  openVersionScreen();
+  check();
+
+  assertShows("No update published yet");
+  assertImage("version_nothing");
+}
+
+void test_check_installs_a_newer_version() {
+  f->source.publish("v1.1.0");
+  f->runner.holding = true;
+  openVersionScreen();
+  check();
+  f->runner.start();
+  f->runner.applyNewest();
+  MemoryScreen::wait(200);
+
+  assertShows("Installing v1.1.0\u2026");
+  assertShows("The Device restarts by itself");
+  assertImage("version_installing");
+  f->runner.start();
+  f->runner.applyNewest();
+  MemoryScreen::wait(200);
+  TEST_ASSERT_TRUE(f->updater.restartDue());
+  TEST_ASSERT_TRUE(f->setup->mayRestart());
+}
+
+void test_no_restart_while_another_setup_screen_is_open() {
+  openSettings();
+  tapStationSetting();
+  TEST_ASSERT_FALSE(f->setup->mayRestart());
+
+  MemoryScreen::wait(121 * 1000);
+  TEST_ASSERT_TRUE(f->setup->mayRestart());
+}
+
+struct Failure {
+  UpdateState result;
+  const char* shown;
+  const char* image;
+};
+
+void test_check_says_why_it_failed() {
+  for (const Failure& failure :
+       {Failure{UpdateState::Interrupted, "The download stopped", "version_interrupted"},
+        Failure{UpdateState::Damaged, "The download was damaged", "version_damaged"},
+        Failure{UpdateState::NotSaved, "It could not be saved", "version_not_saved"}}) {
+    restart({"v1.0.0", true, ""});
+    f->source.publish("v1.1.0");
+    f->source.result = failure.result;
+    openVersionScreen();
+    check();
+
+    assertShows(failure.shown);
+    assertImage(failure.image);
+  }
+}
+
+static void assertRefusal(const char* shown, const char* image) {
+  openVersionScreen();
+  check();
+
+  assertShows(shown);
+  assertImage(image);
+}
+
+void test_check_says_why_it_did_not_install() {
+  f->source.publish("v1.1.0");
+  f->source.files["manifest.json"] = {-1, ""};
+  assertRefusal("No connection to the update server", "version_unreachable");
+
+  restart({"v1.0.0", true, ""});
+  f->source.publish("v1.1.0");
+  f->source.files["manifest.sig"].body = "forged";
+  assertRefusal("It is not signed by the maker", "version_not_signed");
+
+  restart({"v1.0.0", true, ""});
+  f->source.publish("v1.1.0", f->source.slot + 1);
+  assertRefusal("It is too large for this Device", "version_too_big");
+
+  restart({"v1.0.0", true, ""});
+  f->source.publish("v1.1.0");
+  f->source.files["manifest.json"].body = "{}";
+  assertRefusal("This version cannot read it", "version_unreadable");
+}
+
+void test_an_undone_version_is_told_before_and_after_a_check() {
+  restart({"v1.0.0", true, "v1.1.0"});
+  f->source.publish("v1.1.0");
+  openVersionScreen();
+
+  assertShows("v1.1.0 didn't work and was undone");
+  assertImage("version_undone");
+
+  check();
+  assertShows("v1.1.0 didn't work and was undone");
+  TEST_ASSERT_TRUE(f->source.installed.empty());
+}
+
+void test_development_builds_and_builds_without_a_key_say_that_they_do_not_update() {
+  restart({"v1.0.0-12-g1a2b3c4-dirty", true, ""});
+  openVersionScreen();
+  assertShows("Development build");
+  assertShows("v1.0.0-12-g1a2b3c4-dirty");
+  assertImage("version_development");
+  check();
+  assertShows("Development build");
+
+  restart({"v1.0.0", false, ""});
+  openVersionScreen();
+  assertShows("Built without an update key");
+  assertImage("version_no_key");
 }
 
 static void assertOpen(bool expected) { TEST_ASSERT_EQUAL(expected, f->setup->isOpen()); }
@@ -1722,6 +1904,15 @@ int main() {
   RUN_TEST(test_a_network_that_cannot_be_saved_is_given_up);
   RUN_TEST(test_a_network_picked_again_shows_no_password);
   RUN_TEST(test_two_minutes_on_a_password_return_to_the_board_and_the_old_network);
+  RUN_TEST(test_settings_name_the_version);
+  RUN_TEST(test_check_says_that_it_is_checking_and_then_that_it_is_up_to_date);
+  RUN_TEST(test_check_says_that_nothing_is_published);
+  RUN_TEST(test_check_installs_a_newer_version);
+  RUN_TEST(test_no_restart_while_another_setup_screen_is_open);
+  RUN_TEST(test_check_says_why_it_failed);
+  RUN_TEST(test_check_says_why_it_did_not_install);
+  RUN_TEST(test_an_undone_version_is_told_before_and_after_a_check);
+  RUN_TEST(test_development_builds_and_builds_without_a_key_say_that_they_do_not_update);
   RUN_TEST(test_a_first_start_leads_through_wifi_and_station_to_the_board);
   RUN_TEST(test_a_first_start_neither_times_out_nor_leads_to_the_board);
   RUN_TEST(test_a_first_start_cut_after_wifi_continues_at_the_station);
