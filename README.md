@@ -49,13 +49,19 @@ PLATFORMIO_BUILD_FLAGS=-DLV_TEST_SCREENSHOT_CREATE_REFERENCE_IMAGE=1 pio test -e
 
 ### Try the touchscreen Departure Board on a Mac
 
-No board needed. Install SDL2 (`brew install sdl2`), then run this in `firmware/`:
+No board needed. Install SDL2 (`brew install sdl2`; macOS already has libcurl), then run this in `firmware/`:
 
 ```sh
 pio run -e simulator -t exec
 ```
 
-A window shows the 480x320 Departure Board at double size with sample Departures. Space steps through old data, no Departures and no connection.
+A window shows the 480x320 Departure Board at double size with live MVV Departures of Marienplatz, in Munich time. To show another Station, give its ID:
+
+```sh
+pio run -e simulator -t exec -a de:09162:6
+```
+
+The simulator uses the same MVV provider and board logic as the Device, but requests with libcurl, which honours `https_proxy`.
 
 ### Checks
 
