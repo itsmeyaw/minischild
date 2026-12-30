@@ -17,6 +17,7 @@
 #include "provider/mvv/setup_lookups.h"
 #include "settings/settings_store.h"
 #include "simulator/curl_http_get.h"
+#include "simulator/fake_wifi.h"
 #include "simulator/file_settings_backend.h"
 #include "simulator/station_argument.h"
 #include "util/thread_runner.h"
@@ -54,9 +55,10 @@ void run(const std::optional<std::string>& argument) {
   MvvSetupLookups lookups(http);
   TouchscreenBoardView view;
   SystemClock clock;
+  FakeWifi wifi;
   ThreadRunner runner;  // after what its jobs use, so that it is destroyed before them
   BoardController controller(provider, view, clock, runner, selection.platforms);
-  SetupScreens setup(lookups, runner, settings, controller, view);
+  SetupScreens setup({lookups, runner, wifi, settings}, controller, view);
   while (!closed) {
     runner.poll();
     if (const std::optional<FetchError> error = controller.tick()) {

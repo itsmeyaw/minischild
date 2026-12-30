@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <list>
 #include <map>
@@ -13,6 +14,7 @@
 
 #include "board/board_controller.h"
 #include "settings/settings_store.h"
+#include "simulator/fake_wifi.h"
 #include "simulator/memory_screen.h"
 #include "view/touchscreen/setup_screens.h"
 #include "view/touchscreen/touchscreen_board_view.h"
@@ -104,23 +106,33 @@ static Settings storedSettings() {
 
 // Everything one test uses, made anew for each.
 struct Fixture {
+  explicit Fixture(const Settings& defaults) : settings{backend, defaults} {
+    wifi.networks = {{"cafe", -60, WifiSecurity::Open},
+                     {"home", -40, WifiSecurity::Password},
+                     {"neighbour", -70, WifiSecurity::Password}};
+    wifi.passwords = {{"home", "secret123"}, {"neighbour", "letmein42"}};
+    wifi.current = defaults.wifiSsid;
+  }
+
   MemoryScreen screen;
   FakeProvider provider;
   FakeClock clock;
   FakeLookups lookups;
   FakeBackend backend;
   FakeRunner runner;
-  SettingsStore settings{backend, storedSettings()};
+  FakeWifi wifi;
+  SettingsStore settings;
   TouchscreenBoardView view;
   BoardController controller{provider, view, clock, runner,
                              storedSettings().boardSelection.platforms};
-  SetupScreens setup{lookups, runner, settings, controller, view};
+  std::unique_ptr<SetupScreens> setup = std::make_unique<SetupScreens>(
+      SetupServices{lookups, runner, wifi, settings}, controller, view);
 };
 
 static std::unique_ptr<Fixture> f;
 
 void setUp() {
-  f = std::make_unique<Fixture>();
+  f = std::make_unique<Fixture>(storedSettings());
   f->controller.tick();
 }
 
@@ -156,7 +168,8 @@ static void tapSettingsButton() { MemoryScreen::tap(404, 22); }
 static void tapBack() { MemoryScreen::tap(24, 26); }
 static void tapClear() { MemoryScreen::tap(448, 26); }
 static void tapRow(int index) { MemoryScreen::tap(240, 74 + 44 * index); }
-static void tapStationSetting() { MemoryScreen::tap(240, 78); }
+static void tapWifiSetting() { MemoryScreen::tap(240, 78); }
+static void tapStationSetting() { MemoryScreen::tap(240, 130); }
 
 // Taps the keys for text; '<' is delete.
 static void type(const std::string& text) {
@@ -500,7 +513,7 @@ void test_long_names_fit_the_settings_list_and_the_text_field() {
   assertImage("field_full");
 }
 
-static void assertOpen(bool expected) { TEST_ASSERT_EQUAL(expected, f->setup.isOpen()); }
+static void assertOpen(bool expected) { TEST_ASSERT_EQUAL(expected, f->setup->isOpen()); }
 
 void test_tells_whether_a_setup_screen_is_open() {
   assertOpen(false);
@@ -516,7 +529,7 @@ void test_tells_whether_a_setup_screen_is_open() {
 }
 
 static std::string loggedError() {
-  const std::optional<FetchError> error = f->setup.takeError();
+  const std::optional<FetchError> error = f->setup->takeError();
   return error ? error->message : "";
 }
 
@@ -548,6 +561,551 @@ void test_a_failed_search_that_is_no_longer_wanted_is_still_logged() {
   TEST_ASSERT_EQUAL_STRING("offline", loggedError().c_str());
 }
 
+// The networks' rows, the buttons beside the header and the field, and the password's Join.
+static void tapNetwork(int index) { MemoryScreen::tap(240, 78 + 52 * index); }
+static void tapRefresh() { MemoryScreen::tap(404, 26); }
+static void tapShow() { MemoryScreen::tap(436, 26); }
+static void tapClearPassword() { MemoryScreen::tap(376, 26); }
+static void tapJoin() { MemoryScreen::tap(404, 118); }
+
+// A key of the password keyboard: its row, and its middle across the screen.
+struct Key {
+  int row;
+  int x;
+};
+
+static void tapKey(Key key) { MemoryScreen::tap(key.x, 164 + 44 * key.row); }
+static const Key kShiftKey{2, 36};
+static const Key kEraseKey{2, 444};
+static const Key kPageKey{3, 60};
+static const Key kSpaceKey{3, 300};
+
+// The characters of each page of the keyboard, by the row they are in.
+static const char* const kPages[4][3] = {{"qwertzuiop", "asdfghjkl", "yxcvbnm"},
+                                         {"QWERTZUIOP", "ASDFGHJKL", "YXCVBNM"},
+                                         {"1234567890", "-/:;()&@\"$", ".,?!'#%"},
+                                         {"[]{}^*+=<>", "\\_|~`", ".,?!'#%"}};
+static const int kFirstKey[4][3] = {{24, 48, 96}, {24, 48, 96}, {24, 24, 96}, {24, 144, 96}};
+
+static void changePage(int from, int to) {
+  if (from == to) return;
+  if (from >= 2) tapKey(kPageKey);  // back to small letters
+  if (from == 1) tapKey(kShiftKey);
+  if (to >= 2) tapKey(kPageKey);
+  if (to == 1 || to == 3) tapKey(kShiftKey);
+}
+
+// Taps the character's key on this page, if it is there.
+static bool tapCharacter(int page, char letter) {
+  for (int row = 0; row < 3; row++) {
+    const char* at = std::strchr(kPages[page][row], letter);
+    if (at == nullptr) continue;
+    tapKey({row, kFirstKey[page][row] + 48 * static_cast<int>(at - kPages[page][row])});
+    return true;
+  }
+  return false;
+}
+
+static int pageOf(char letter) {
+  for (int page = 0; page < 4; page++) {
+    for (const char* row : kPages[page]) {
+      if (std::strchr(row, letter) != nullptr) return page;
+    }
+  }
+  TEST_FAIL_MESSAGE("no key for this character");
+  return 0;
+}
+
+// Types on the password keyboard, starting from small letters and ending there.
+static void typePassword(const std::string& text) {
+  int page = 0;
+  for (const char letter : text) {
+    if (letter == ' ') {
+      tapKey(kSpaceKey);
+    } else if (!tapCharacter(page, letter)) {
+      const int target = pageOf(letter);
+      changePage(page, target);
+      page = target;
+      tapCharacter(page, letter);
+    }
+  }
+  changePage(page, 0);
+}
+
+static void openWifiScreen() {
+  openSettings();
+  tapWifiSetting();
+  MemoryScreen::wait(200);
+}
+
+// The networks are listed home, cafe, neighbour.
+static void openPassword(int index) {
+  openWifiScreen();
+  tapNetwork(index);
+}
+
+static void answer() { MemoryScreen::wait(200); }
+
+static void assertStored(const std::string& name, const std::string& password) {
+  const Settings stored = f->settings.load();
+  TEST_ASSERT_EQUAL_STRING(name.c_str(), stored.wifiSsid.c_str());
+  TEST_ASSERT_EQUAL_STRING(password.c_str(), stored.wifiPassword.c_str());
+}
+
+void test_settings_name_the_network() {
+  openSettings();
+
+  assertShows("WiFi");
+  assertShows("home");
+  assertHides("secret123");
+}
+
+void test_networks_are_listed_with_the_joined_one_and_what_each_needs() {
+  openWifiScreen();
+
+  const std::string shown = joined();
+  TEST_ASSERT_TRUE_MESSAGE(
+      shown.find("|Joined|home|Open|cafe|Password|neighbour|") != std::string::npos, shown.c_str());
+  assertImage("wifi_list");
+
+  tapBack();
+  assertShows("Station");
+}
+
+void test_says_that_it_is_searching_for_networks() {
+  f->wifi.silent = true;
+  openWifiScreen();
+
+  assertShows("Searching\u2026");
+  assertImage("wifi_searching");
+}
+
+void test_refresh_searches_again() {
+  openWifiScreen();
+  f->wifi.networks = {{"new one", -50, WifiSecurity::Open}};
+
+  tapRefresh();
+  answer();
+
+  TEST_ASSERT_EQUAL(2, f->wifi.scans);
+  assertShows("new one");
+  assertHides("cafe");
+}
+
+void test_says_that_no_network_was_found() {
+  f->wifi.networks.clear();
+  openWifiScreen();
+
+  assertShows("No networks found");
+  assertImage("wifi_none");
+}
+
+void test_says_that_the_search_failed() {
+  f->wifi.scanFails = true;
+  openWifiScreen();
+
+  assertShows("Search failed, tap Refresh to try again");
+  assertImage("wifi_search_failed");
+
+  f->wifi.scanFails = false;
+  tapRefresh();
+  answer();
+  assertShows("cafe");
+}
+
+void test_a_search_that_never_answers_has_failed() {
+  f->wifi.silent = true;
+  openWifiScreen();
+
+  MemoryScreen::wait(21 * 1000);
+
+  assertShows("Search failed, tap Refresh to try again");
+}
+
+void test_long_and_broken_names_fit_the_list_and_scroll() {
+  f->wifi.networks = {{"\xff\xfe broken \xc3", -30, WifiSecurity::Password},
+                      {"an exceedingly long name WWWWWWW", -40, WifiSecurity::Password}};
+  for (int i = 0; i < 8; i++) {
+    f->wifi.networks.push_back({"network " + std::to_string(i), -50 - i, WifiSecurity::Open});
+  }
+  openWifiScreen();
+
+  assertShows("?? broken ?");
+  assertHides("network 7");
+  assertImage("wifi_long");
+
+  for (int i = 0; i < 4; i++) MemoryScreen::drag(240, 260, 80);
+  assertShows("network 7");
+}
+
+void test_the_password_is_hidden_until_asked_for() {
+  openPassword(2);
+
+  assertShows("Password for neighbour");
+  assertShows("Password");
+  assertShows("At least 8 characters");
+  assertImage("password_empty");
+
+  typePassword("letmein4");
+  assertShows("********");
+  assertHides("letmein4");
+  assertImage("password_hidden");
+
+  tapShow();
+  assertShows("letmein4");
+  assertImage("password_shown");
+
+  tapShow();
+  assertHides("letmein4");
+}
+
+// All 95 printable ASCII characters, each typed with its key and handed to the join.
+void test_every_printable_ascii_character_can_be_typed() {
+  f->wifi.answer = JoinResult::WrongPassword;
+  openPassword(2);
+  std::string all;
+  for (char c = ' '; c <= '~'; c++) all += c;
+  TEST_ASSERT_EQUAL(95, all.size());
+
+  for (size_t from = 0; from < all.size(); from += 48) {
+    const std::string part = all.substr(from, 48);
+    typePassword(part);
+    tapJoin();
+    answer();
+    TEST_ASSERT_EQUAL_STRING(part.c_str(), f->wifi.joins.back().second.c_str());
+    tapClearPassword();
+  }
+}
+
+void test_each_keyboard_page() {
+  openPassword(2);
+  assertImage("password_empty");
+  tapKey(kShiftKey);
+  assertImage("keyboard_capitals");
+  tapKey(kPageKey);
+  assertImage("keyboard_digits");
+  tapKey(kShiftKey);
+  assertImage("keyboard_symbols");
+}
+
+void test_joining_needs_8_characters_and_takes_63() {
+  openPassword(2);
+  typePassword("1234567");
+  tapJoin();
+  TEST_ASSERT_TRUE(f->wifi.joins.empty());
+
+  typePassword(std::string(70, 'a'));
+  tapShow();
+  assertImage("password_long");
+  tapJoin();
+
+  TEST_ASSERT_EQUAL(63, f->wifi.joins.back().second.size());
+}
+
+void test_delete_and_clear_change_the_password() {
+  openPassword(2);
+  typePassword("abc");
+  tapShow();
+
+  tapKey(kEraseKey);
+  assertShows("ab");
+  tapClearPassword();
+  assertShows("Password");
+  assertHides("ab");
+}
+
+void test_says_that_it_is_joining() {
+  openPassword(2);
+  typePassword("letmein42");
+  f->wifi.silent = true;
+
+  tapJoin();
+
+  assertShows("Joining neighbour\u2026");
+  assertImage("joining");
+  assertStored("home", "secret123");
+  TEST_ASSERT_FALSE(f->setup->keepsNetwork());
+}
+
+void test_a_joined_network_is_saved_and_leads_back_to_the_settings() {
+  openPassword(2);
+  typePassword("letmein42");
+
+  tapJoin();
+  answer();
+
+  assertStored("neighbour", "letmein42");
+  TEST_ASSERT_EQUAL_STRING("de:09162:2", f->settings.load().boardSelection.stationId.c_str());
+  TEST_ASSERT_EQUAL(1, f->settings.load().boardSelection.platforms.size());
+  TEST_ASSERT_EQUAL_STRING("neighbour", f->wifi.current.c_str());
+  assertShows("Settings");
+  assertShows("neighbour");
+  TEST_ASSERT_TRUE(f->setup->keepsNetwork());
+}
+
+void test_an_open_network_is_joined_without_a_password() {
+  openWifiScreen();
+
+  tapNetwork(1);
+  answer();
+
+  assertStored("cafe", "");
+  assertShows("cafe");
+}
+
+void test_after_a_wrong_password_it_can_be_corrected() {
+  openPassword(2);
+  tapShow();
+  typePassword("letmein43");
+
+  tapJoin();
+  answer();
+
+  assertShows("Wrong password");
+  assertShows("letmein43");
+  assertImage("wrong_password");
+  assertStored("home", "secret123");
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+
+  tapKey(kEraseKey);
+  assertHides("Wrong password");
+  typePassword("2");
+  tapJoin();
+  answer();
+  assertStored("neighbour", "letmein42");
+}
+
+static void failToJoin(JoinResult result, const std::string& why, const char* image) {
+  openPassword(2);
+  typePassword("letmein42");
+  f->wifi.answer = result;
+
+  tapJoin();
+  answer();
+
+  assertShows(why);
+  assertImage(image);
+  TEST_ASSERT_EQUAL(1, f->wifi.joins.size());
+  assertStored("home", "secret123");
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+}
+
+void test_says_that_the_network_is_out_of_reach() {
+  failToJoin(JoinResult::OutOfReach, "Network out of reach", "out_of_reach");
+}
+
+// Starts to join neighbour while every try fails for a reason that may pass.
+static void joinThatKeepsFailing() {
+  openPassword(2);
+  typePassword("letmein42");
+  f->wifi.answer = JoinResult::Failed;
+  tapJoin();
+  answer();
+}
+
+void test_a_try_that_failed_in_passing_is_made_again_after_a_pause() {
+  joinThatKeepsFailing();
+  assertShows("Joining neighbour\u2026");
+  TEST_ASSERT_EQUAL(1, f->wifi.joins.size());
+
+  MemoryScreen::wait(1200);
+  TEST_ASSERT_EQUAL(2, f->wifi.joins.size());
+
+  f->wifi.answer.reset();
+  MemoryScreen::wait(1500);
+  assertStored("neighbour", "letmein42");
+}
+
+void test_says_that_it_could_not_connect_once_the_tries_are_used_up() {
+  joinThatKeepsFailing();
+
+  MemoryScreen::wait(18 * 1000);
+  assertShows("Joining neighbour\u2026");
+  MemoryScreen::wait(3 * 1000);
+
+  assertShows("Could not connect");
+  assertImage("could_not_connect");
+  TEST_ASSERT_GREATER_THAN(5, f->wifi.joins.size());
+  TEST_ASSERT_LESS_THAN(21, f->wifi.joins.size());
+  assertStored("home", "secret123");
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+}
+
+void test_leaving_between_tries_goes_back_to_the_old_network() {
+  joinThatKeepsFailing();
+
+  tapBack();
+  MemoryScreen::wait(5 * 1000);
+
+  TEST_ASSERT_EQUAL(1, f->wifi.joins.size());
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+  assertShows("Password for neighbour");
+}
+
+void test_an_open_network_that_fails_says_so_above_the_list() {
+  f->wifi.answer = JoinResult::OutOfReach;
+  openWifiScreen();
+
+  tapNetwork(1);
+  answer();
+
+  assertShows("Network out of reach");
+  assertShows("neighbour");
+  assertImage("wifi_open_failed");
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+}
+
+void test_a_join_that_never_answers_ends_by_itself() {
+  openPassword(2);
+  typePassword("letmein42");
+  f->wifi.silent = true;
+  tapJoin();
+
+  MemoryScreen::wait(21 * 1000);
+
+  assertShows("Could not connect");
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+}
+
+void test_leaving_while_joining_goes_back_to_the_old_network() {
+  openPassword(2);
+  typePassword("letmein42");
+  f->wifi.silent = true;
+  tapJoin();
+
+  tapBack();
+
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+  assertShows("Password for neighbour");
+  assertStored("home", "secret123");
+  tapBack();
+  tapBack();
+  assertShows("Settings");
+  TEST_ASSERT_TRUE(f->setup->keepsNetwork());
+}
+
+void test_a_network_that_cannot_be_saved_is_given_up() {
+  openPassword(2);
+  typePassword("letmein42");
+  f->backend.broken = true;
+
+  tapJoin();
+  answer();
+
+  assertShows("Could not save, WiFi is unchanged");
+  assertImage("wifi_save_failed");
+  assertStored("home", "secret123");
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+}
+
+void test_a_network_picked_again_shows_no_password() {
+  openPassword(2);
+  tapShow();
+  typePassword("letmein42");
+  tapBack();
+
+  tapNetwork(2);
+
+  assertHides("letmein42");
+  assertShows("Password");
+  assertShows("Show");
+  tapBack();
+  tapNetwork(0);
+  assertHides("secret123");
+}
+
+void test_two_minutes_on_a_password_return_to_the_board_and_the_old_network() {
+  openPassword(2);
+  typePassword("abc");
+  f->wifi.current.clear();
+
+  MemoryScreen::wait(121 * 1000);
+
+  assertShows("Moosach");
+  TEST_ASSERT_EQUAL_STRING("home", f->wifi.current.c_str());
+}
+
+// Nothing stored, as on a new Device.
+static void startNewDevice(const Settings& stored = {}) {
+  f.reset();
+  f = std::make_unique<Fixture>(stored);
+  MemoryScreen::wait(200);
+}
+
+// Whether this is still the first start, with its screen open, and whether a network is kept.
+static void assertSetup(bool firstStart, bool keepsNetwork) {
+  TEST_ASSERT_EQUAL(firstStart, f->setup->isFirstStart());
+  TEST_ASSERT_EQUAL(firstStart, f->setup->isOpen());
+  TEST_ASSERT_EQUAL(keepsNetwork, f->setup->keepsNetwork());
+}
+
+void test_a_first_start_leads_through_wifi_and_station_to_the_board() {
+  startNewDevice();
+
+  assertShows("WiFi");
+  assertShows("home");
+  assertHides("Joined");
+  assertSetup(true, false);
+  assertImage("first_wifi");
+
+  tapNetwork(0);
+  typePassword("secret123");
+  tapJoin();
+  answer();
+
+  assertShows("Station name");
+  assertStored("home", "secret123");
+  TEST_ASSERT_TRUE(f->setup->keepsNetwork());
+
+  search("mari", marienStations());
+  tapRow(2);
+  f->controller.tick();
+  MemoryScreen::wait(50);
+
+  TEST_ASSERT_EQUAL_STRING("de:09162:42", f->settings.load().boardSelection.stationId.c_str());
+  assertShows("Moosach");
+  assertSetup(false, true);
+}
+
+void test_a_first_start_neither_times_out_nor_leads_to_the_board() {
+  startNewDevice();
+  tapBack();  // there is no arrow here
+  MemoryScreen::wait(121 * 1000);
+  assertShows("WiFi");
+
+  tapNetwork(1);
+  answer();
+  MemoryScreen::wait(121 * 1000);
+  assertShows("Station name");
+
+  tapBack();
+  answer();
+  assertShows("WiFi");
+  assertShows("Joined");
+  tapBack();
+  assertShows("Station name");
+}
+
+void test_a_first_start_cut_after_wifi_continues_at_the_station() {
+  startNewDevice({{}, "home", "secret123"});
+
+  assertShows("Station name");
+  TEST_ASSERT_TRUE(f->setup->isFirstStart());
+  TEST_ASSERT_TRUE(f->setup->keepsNetwork());
+}
+
+void test_a_first_start_that_cannot_save_stays_at_wifi() {
+  startNewDevice();
+  f->backend.broken = true;
+
+  tapNetwork(1);
+  answer();
+
+  assertShows("Could not save, WiFi is unchanged");
+  TEST_ASSERT_EQUAL_STRING("", f->wifi.current.c_str());
+  TEST_ASSERT_FALSE(f->setup->keepsNetwork());
+}
+
 int main() {
   // Munich time, spelt out in the rule so that macOS and Linux agree.
   setenv("TZ", kMunichTimeZone, 1);
@@ -576,5 +1134,36 @@ int main() {
   RUN_TEST(test_tells_whether_a_setup_screen_is_open);
   RUN_TEST(test_a_failed_search_is_handed_over_once_for_the_log);
   RUN_TEST(test_a_failed_search_that_is_no_longer_wanted_is_still_logged);
+  RUN_TEST(test_settings_name_the_network);
+  RUN_TEST(test_networks_are_listed_with_the_joined_one_and_what_each_needs);
+  RUN_TEST(test_says_that_it_is_searching_for_networks);
+  RUN_TEST(test_refresh_searches_again);
+  RUN_TEST(test_says_that_no_network_was_found);
+  RUN_TEST(test_says_that_the_search_failed);
+  RUN_TEST(test_a_search_that_never_answers_has_failed);
+  RUN_TEST(test_long_and_broken_names_fit_the_list_and_scroll);
+  RUN_TEST(test_the_password_is_hidden_until_asked_for);
+  RUN_TEST(test_every_printable_ascii_character_can_be_typed);
+  RUN_TEST(test_each_keyboard_page);
+  RUN_TEST(test_joining_needs_8_characters_and_takes_63);
+  RUN_TEST(test_delete_and_clear_change_the_password);
+  RUN_TEST(test_says_that_it_is_joining);
+  RUN_TEST(test_a_joined_network_is_saved_and_leads_back_to_the_settings);
+  RUN_TEST(test_an_open_network_is_joined_without_a_password);
+  RUN_TEST(test_after_a_wrong_password_it_can_be_corrected);
+  RUN_TEST(test_says_that_the_network_is_out_of_reach);
+  RUN_TEST(test_a_try_that_failed_in_passing_is_made_again_after_a_pause);
+  RUN_TEST(test_says_that_it_could_not_connect_once_the_tries_are_used_up);
+  RUN_TEST(test_leaving_between_tries_goes_back_to_the_old_network);
+  RUN_TEST(test_an_open_network_that_fails_says_so_above_the_list);
+  RUN_TEST(test_a_join_that_never_answers_ends_by_itself);
+  RUN_TEST(test_leaving_while_joining_goes_back_to_the_old_network);
+  RUN_TEST(test_a_network_that_cannot_be_saved_is_given_up);
+  RUN_TEST(test_a_network_picked_again_shows_no_password);
+  RUN_TEST(test_two_minutes_on_a_password_return_to_the_board_and_the_old_network);
+  RUN_TEST(test_a_first_start_leads_through_wifi_and_station_to_the_board);
+  RUN_TEST(test_a_first_start_neither_times_out_nor_leads_to_the_board);
+  RUN_TEST(test_a_first_start_cut_after_wifi_continues_at_the_station);
+  RUN_TEST(test_a_first_start_that_cannot_save_stays_at_wifi);
   return UNITY_END();
 }

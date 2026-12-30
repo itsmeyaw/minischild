@@ -15,8 +15,6 @@ using namespace widgets;
 
 constexpr uint32_t kPause = 400;  // ms without a key before searching
 constexpr size_t kLetters = 3;    // fewer match too much to be of use
-constexpr int32_t kTextLeft = 60;
-constexpr int32_t kTextRight = kWidth - kMargin;
 constexpr int32_t kRowHeight = 44;
 constexpr int32_t kRowBaseline = 29;
 constexpr int32_t kFieldWidth = 424;

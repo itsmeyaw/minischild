@@ -14,6 +14,9 @@ namespace widgets {
 constexpr int32_t kWidth = 480;
 constexpr int32_t kHeight = 320;
 constexpr int32_t kMargin = 16;
+// Where the text of a setup screen's rows starts and ends.
+constexpr int32_t kTextLeft = 60;
+constexpr int32_t kTextRight = kWidth - kMargin;
 
 constexpr uint32_t kGround = 0x17181a;
 constexpr uint32_t kText = 0xc3c6ca;
@@ -56,6 +59,16 @@ lv_obj_t* tappable(lv_obj_t* parent, const lv_area_t& area, std::function<void()
 
 // A list of rows below each other that scrolls with the finger, without gliding on.
 lv_obj_t* scrollList(lv_obj_t* parent, const lv_area_t& area);
+
+constexpr int32_t kSettingRowHeight = 52;
+constexpr int32_t kSettingRowBaseline = 33;
+
+// The index-th row of a list of settings or networks, with a line above it.
+lv_obj_t* settingRow(lv_obj_t* list, int32_t index, std::function<void()> tapped);
+
+// A button of 120x44 with a word on it, its top left corner at x, y.
+void textButton(lv_obj_t* parent, const lv_point_t& at, const Style& style, const std::string& text,
+                std::function<void()> tapped);
 
 // The arrow back, at the top left of a setup screen.
 void backButton(lv_obj_t* parent, std::function<void()> back);
