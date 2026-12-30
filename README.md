@@ -124,6 +124,98 @@ VIEW=<name> PROVIDER=<name> pio run -e fnk0104s
 
 A name is a folder under `firmware/src/view/` or `firmware/src/provider/`; a name with no matching folder stops the build and lists the available ones. Put any settings the chosen view or provider needs in `config.h`.
 
+## Flash a new board from a Release
+
+No toolchain needed. Download `firmware-usb.bin` from the [latest Release](https://github.com/itsmeyaw/minischild/releases/latest/download/firmware-usb.bin), connect the board over USB and run (with [pipx](https://pipx.pypa.io)):
+
+```sh
+pipx run esptool --chip esp32s3 write-flash 0x0 firmware-usb.bin
+```
+
+If the board is not found, hold its BOOT button while you press RESET, then run it again. This image erases the settings of a board that already had some.
+
+## Releases
+
+Pushing a tag `vX.Y.Z` makes GitHub Actions run the checks, build the firmware, sign it and publish a Release ([ADR 0012](docs/adr/0012-signed-updates-from-github-releases.md)). Each file has a stable address, `https://github.com/itsmeyaw/minischild/releases/latest/download/<name>`:
+
+| File | What it is |
+|---|---|
+| `firmware.bin` | the firmware, for updates over WiFi |
+| `manifest.json` | its `version`, `size` and `sha256` |
+| `manifest.sig` | the signature of `manifest.json` (ECDSA P-256 over SHA-256, DER) |
+| `firmware-usb.bin` | one image for the first flash over USB |
+| `LICENSES.txt` | the licences of everything built into the firmware |
+
+Anyone can rebuild the firmware, also with a changed Arduino core: check out the tag and follow [Setup](#setup).
+
+### Make the signing key (maintainer, once)
+
+The private key decides what every Device installs. **Never** commit it, paste it into a chat or an issue, let a coding agent read it, put it on a command line, or keep its only copy on GitHub. If it is lost, Devices can only be updated over USB; if it leaks, make a new one and flash every Device over USB.
+
+1. Make the key pair in a folder outside the repository:
+
+   ```sh
+   (umask 077 && mkdir -p ~/minischild-keys && cd ~/minischild-keys &&
+     openssl ecparam -name prime256v1 -genkey -noout -out update-signing-key.pem &&
+     openssl ec -in update-signing-key.pem -pubout -out update-signing-public.pem)
+   ```
+
+2. Back up `update-signing-key.pem` outside GitHub, for example in a password manager or on an encrypted disk. Then check the backup; this ends with "backup matches":
+
+   ```sh
+   openssl ec -in <the backup> -pubout | diff - ~/minischild-keys/update-signing-public.pem && echo "backup matches"
+   ```
+
+3. Create the GitHub environment `release`, which only tags `v*` can use and whose runs wait for your approval:
+
+   ```sh
+   gh api -X PUT repos/itsmeyaw/minischild/environments/release --input - <<EOF
+   {"reviewers": [{"type": "User", "id": $(gh api user --jq .id)}],
+    "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+   EOF
+   gh api -X POST repos/itsmeyaw/minischild/environments/release/deployment-branch-policies -f name='v*' -f type=tag
+   ```
+
+4. Store the private key as that environment's secret. `gh` reads it from the file:
+
+   ```sh
+   gh secret set UPDATE_SIGNING_KEY --env release --repo itsmeyaw/minischild < ~/minischild-keys/update-signing-key.pem
+   ```
+
+5. Let only admins create, change or delete `v*` tags (`5` is GitHub's repository admin role):
+
+   ```sh
+   gh api -X POST repos/itsmeyaw/minischild/rulesets --input - <<EOF
+   {"name": "Release tags", "target": "tag", "enforcement": "active",
+    "bypass_actors": [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}],
+    "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+    "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}]}
+   EOF
+   ```
+
+6. Commit the public key, which every build compiles in:
+
+   ```sh
+   cp ~/minischild-keys/update-signing-public.pem firmware/update_public_key.pem
+   ```
+
+### Publish a version
+
+On an up-to-date `main`, tag with a version higher than the latest Release and push the tag:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Before you approve the run on the repository's Actions page, check that its commit is the one on `main` that you meant: open the commit the run names and compare it with `git log origin/main`. The workflow refuses a tag whose commit is not on `main`, but a tagged commit could change that check, so your approval is what protects the key from code that isn't on `main`.
+
+If a run fails, fix the cause; re-running the same tag replaces a half-uploaded draft but never a published Release.
+
+A firmware reports the tag as its version. Any other build reports something like `v1.0.0-2-g1a2b3c4` or `v1.0.0-dirty`.
+
+If the build stops in `scripts/licenses.py`, a dependency changed: add its licence text in `firmware/licenses/` or the script, and only then list it.
+
 ## Extending
 
 > [!IMPORTANT]
@@ -154,7 +246,8 @@ firmware/src/provider/<name>/     one DepartureProvider implementation per data 
 firmware/src/device/              what only runs on the Device: main(), display, touch and WiFi
 firmware/emulator/                virtual display and touch chip for esp-emu
 firmware/test/                    native Unity tests, one folder per unit under test
-firmware/scripts/                 build scripts (view and provider selection)
+firmware/scripts/                 build, release and lint scripts
+firmware/licenses/                licence texts that the framework packages do not ship
 docs/adr/                         architecture decisions, shared by every folder
 GLOSSARY.md                       domain language, shared by every folder
 ```
