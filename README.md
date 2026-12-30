@@ -63,6 +63,27 @@ pio run -e simulator -t exec -a de:09162:6
 
 The simulator uses the same MVV provider and board logic as the Device, but requests with libcurl, which honours `https_proxy`.
 
+### Run the touchscreen Device in the emulator
+
+No board needed: [esp-emu](https://github.com/espressif/esp-emulator) runs the firmware of the Freenove FNK0104S with stand-ins for its display and touch chip. It needs Rust with `rustup target add wasm32-unknown-unknown`. In `firmware/include/config.h`, set the WiFi name to `myssid` and the password to `mypassword`, which are the emulator's. Then run this in `firmware/`:
+
+```sh
+emulator/run.sh
+```
+
+It builds the firmware and the parts and starts the emulator; the console shows in the terminal. While it runs, `emulator/ctl.py` reaches the parts from a second terminal:
+
+```sh
+emulator/ctl.py 127.0.0.1:5556 'part lcd screenshot screen.png'
+emulator/ctl.py 127.0.0.1:5556 'part lcd state'                   # backlight in percent
+emulator/ctl.py 127.0.0.1:5556 'part touch input touch:319,0'     # the top left corner
+emulator/ctl.py 127.0.0.1:5556 'part touch input release'
+```
+
+Touch positions are the chip's own, 0 to 319 by 0 to 479 with the panel upright: screen `x, y` is `touch:319-y,x`.
+
+The stand-ins are in `firmware/emulator/`; test them there with `cargo test`.
+
 ### Checks
 
 Turn on the commit hook once per clone. It needs `pipx` and Node.js, and stops a commit whose firmware fails the lint or the native tests:
