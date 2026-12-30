@@ -63,7 +63,28 @@ The simulator uses the same MVV provider and board logic as the Device, but requ
 
 ### Run the Device in the emulator
 
-No board needed: [esp-emu](https://github.com/espressif/esp-emulator) runs the firmware with stand-ins for its display and touch chip. It needs Rust with `rustup target add wasm32-unknown-unknown`. In `firmware/include/config.h`, set the WiFi name to `myssid` and the password to `mypassword`, which are the emulator's. Then run this in `firmware/`:
+No board needed: [esp-emu](https://github.com/espressif/esp-emulator) runs the firmware with stand-ins for its display and touch chip, on Linux (x86_64, arm64) or a Mac with Apple Silicon. Install these once:
+
+- [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html), with `pio` on your `PATH`. The first build downloads the ESP32 toolchain.
+- Rust from [rustup.rs](https://rustup.rs), then its WebAssembly target:
+
+  ```sh
+  rustup target add wasm32-unknown-unknown
+  ```
+
+- esp-emu 1.7.0, the version this was tested with. It goes to `~/.local/bin`, which must be on your `PATH`:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/espressif/esp-emulator/main/install.sh | sh -s -- --version 1.7.0
+  ```
+
+Nothing else is needed; the parts build their protocol files without `protoc`. Then, in `firmware/`, copy the config header and set `WIFI_SSID` to `myssid` and `WIFI_PASSWORD` to `mypassword`, which are the emulator's WiFi:
+
+```sh
+cp include/config.example.h include/config.h
+```
+
+Now run:
 
 ```sh
 emulator/run.sh
