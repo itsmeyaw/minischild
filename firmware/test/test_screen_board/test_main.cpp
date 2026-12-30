@@ -268,8 +268,8 @@ void test_umlauts_sharp_s_and_accents_show() {
 }
 
 int main() {
-  // Munich time, spelt out so that macOS and Linux agree.
-  setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+  // Munich time, spelt out in the rule so that macOS and Linux agree.
+  setenv("TZ", kMunichTimeZone, 1);
   tzset();
   UNITY_BEGIN();
   RUN_TEST(test_departures_count_down_as_in_the_design);

@@ -4,13 +4,15 @@
 #include <vector>
 
 #include "provider/departure_provider.h"
+#include "provider/http_get.h"
 #include "provider/mvv/route_directions.h"
 #include "provider/mvv/stop_name_cache.h"
 
 class MvvDepartureProvider : public DepartureProvider {
  public:
   // An empty routeDirectionIds shows all Routes at the Station.
-  MvvDepartureProvider(std::string stationId, std::vector<std::string> routeDirectionIds);
+  MvvDepartureProvider(HttpGet& http, std::string stationId,
+                       std::vector<std::string> routeDirectionIds);
   // Not copyable or movable: the lookups capture this.
   MvvDepartureProvider(const MvvDepartureProvider&) = delete;
   MvvDepartureProvider& operator=(const MvvDepartureProvider&) = delete;
@@ -21,6 +23,7 @@ class MvvDepartureProvider : public DepartureProvider {
  private:
   FetchResult fetchBoard();
 
+  HttpGet& http_;
   std::string stationId_;
   RouteDirections routeDirections_;
   StopNameCache stopName_;

@@ -25,15 +25,10 @@ bool connectWifi(const std::string& ssid, const std::string& password) {
 }
 
 bool syncClock() {
-  configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.nist.gov");
+  configTzTime(kMunichTimeZone, "pool.ntp.org", "time.nist.gov");
   tm t;
   return getLocalTime(&t, 10000);
 }
-
-class SystemClock : public Clock {
- public:
-  time_t now() override { return time(nullptr); }
-};
 
 SystemClock systemClock;
 NvsSettingsBackend settingsBackend;
