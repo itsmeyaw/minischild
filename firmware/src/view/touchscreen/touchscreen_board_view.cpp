@@ -170,11 +170,11 @@ void TouchscreenBoardView::renderStarting() {
 }
 
 void TouchscreenBoardView::renderLoading(time_t now) {
-  startScreen("", now);
+  startScreen(stationName_, now);
   drawSentence("Loading departures", kDim, kListTop + kRowBaseline);
 }
 
 void TouchscreenBoardView::renderNoConnection(time_t now) {
-  startScreen("", now);
+  startScreen(stationName_, now);
   drawSentence("No connection, still trying", kDim, kListTop + kRowBaseline);
 }
