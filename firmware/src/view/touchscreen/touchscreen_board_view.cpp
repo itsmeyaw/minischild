@@ -155,7 +155,9 @@ void TouchscreenBoardView::render(const DepartureBoard& board, time_t now,
     top += old ? kOldRowHeight : kRowHeight;
   }
   if (board.departures.empty()) {
-    drawSentence("No upcoming departures", kDim, kListTop + kRowBaseline);
+    drawSentence(board.hiddenByPlatforms ? "No upcoming departures on your Platforms"
+                                         : "No upcoming departures",
+                 kDim, kListTop + kRowBaseline);
   }
   if (old) {
     drawSeparator(kNoticeTop);

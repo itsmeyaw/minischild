@@ -32,4 +32,5 @@ struct DepartureBoard {
   std::string stopName;
   time_t timestamp;
   std::vector<Departure> departures;
+  bool hiddenByPlatforms = false;  // none is left, but some are due on other Platforms
 };

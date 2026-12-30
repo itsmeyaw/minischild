@@ -34,6 +34,7 @@ class FakeView : public BoardView {
   bool lastWasNoConnection = false;
   std::vector<std::string> lastRoutes;
   std::optional<time_t> lastStaleSince;
+  bool lastHiddenByPlatforms = false;
   time_t lastNow = 0;
 
   size_t rows() const override { return rowCount; }
@@ -44,6 +45,7 @@ class FakeView : public BoardView {
     lastRoutes.clear();
     for (const Departure& d : board.departures) lastRoutes.push_back(d.routeShortName);
     lastStaleSince = staleSince;
+    lastHiddenByPlatforms = board.hiddenByPlatforms;
     lastNow = now;
   }
 
@@ -477,6 +479,22 @@ void test_stale_render_shows_only_departures_on_listed_platforms() {
   TEST_ASSERT_EQUAL_STRING("A", view.lastRoutes[0].c_str());
 }
 
+void test_an_empty_board_tells_whether_the_platforms_are_why() {
+  Departure other = scheduledAt("B", NOON + 2 * 60);
+  other.platformCode = "2";
+  provider.result = boardWith({other});
+  BoardController controller(provider, view, clock_, immediately, {"1"});
+
+  controller.tick();
+  TEST_ASSERT_TRUE(view.lastRoutes.empty());
+  TEST_ASSERT_TRUE(view.lastHiddenByPlatforms);
+
+  clock_.current = NOON + 60;
+  provider.result = boardWith({});
+  controller.tick();
+  TEST_ASSERT_FALSE(view.lastHiddenByPlatforms);
+}
+
 void test_select_within_the_same_minute_fetches_again() {
   provider.result = boardWith({scheduledAt("S1", NOON + 5 * 60)});
   BoardController controller(provider, view, clock_, immediately, {});
@@ -702,6 +720,7 @@ int main() {
   RUN_TEST(test_view_receives_only_as_many_departures_as_it_has_rows);
   RUN_TEST(test_fresh_render_shows_only_departures_on_listed_platforms);
   RUN_TEST(test_stale_render_shows_only_departures_on_listed_platforms);
+  RUN_TEST(test_an_empty_board_tells_whether_the_platforms_are_why);
   RUN_TEST(test_select_within_the_same_minute_fetches_again);
   RUN_TEST(test_select_passes_the_station_and_route_directions_to_the_provider);
   RUN_TEST(test_select_platforms_filter_the_next_render);
