@@ -8,12 +8,13 @@
 #include <ctime>
 #include <string>
 
-#include "util/truncate.h"
 #include "view/countdown.h"
+#include "widgets.h"
 
 namespace {
-// Sizes and colours of design A, docs/design/departure-board.html.
-constexpr int32_t kMargin = 16;
+using namespace widgets;
+
+// Sizes of design A, docs/design/departure-board.html.
 constexpr int32_t kRight = 480 - kMargin;
 constexpr int32_t kHeaderBaseline = 29;
 constexpr int32_t kListTop = 44;
@@ -31,40 +32,9 @@ constexpr int32_t kRouteGap = 8;   // narrow enough that three digits stay in th
 constexpr int32_t kUnitGap = 5;    // between the number and "min"
 constexpr int32_t kClockGap = 16;  // between the date and the time in the header
 
-constexpr uint32_t kGround = 0x17181a;
-constexpr uint32_t kText = 0xc3c6ca;
-constexpr uint32_t kDim = 0x8f9398;
-constexpr uint32_t kLine = 0x292b2e;
-constexpr uint32_t kWarn = 0xcfa35f;
-
-struct Style {
-  const lv_font_t* font;
-  uint32_t color;
-};
-
-// The panel has 5, 6 and 5 bits and LVGL cuts the rest off, which turns the grey ground green.
-// Round to the nearest colour the panel has.
-lv_color_t colorOf(uint32_t hex) {
-  const auto rounded = [hex](unsigned shift, uint32_t halfStep) {
-    return static_cast<uint8_t>(std::min<uint32_t>(((hex >> shift) & 0xFF) + halfStep, 0xFF));
-  };
-  return lv_color_make(rounded(16, 4), rounded(8, 2), rounded(0, 4));
-}
-
-int32_t textWidth(const std::string& text, const lv_font_t* font) {
-  lv_point_t size;
-  lv_text_get_size(&size, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-  return size.x;
-}
-
 // Draws one line of text starting at x, standing on the baseline.
 lv_obj_t* draw(const Style& style, const std::string& text, int32_t x, int32_t baseline) {
-  lv_obj_t* label = lv_label_create(lv_screen_active());
-  lv_label_set_text(label, text.c_str());
-  lv_obj_set_style_text_font(label, style.font, LV_PART_MAIN);
-  lv_obj_set_style_text_color(label, colorOf(style.color), LV_PART_MAIN);
-  lv_obj_set_pos(label, x, baseline - (style.font->line_height - style.font->base_line));
-  return label;
+  return label(lv_screen_active(), style, text, x, baseline);
 }
 
 // Draws text that ends at right, and returns where it starts.
@@ -76,8 +46,7 @@ int32_t drawEndingAt(const Style& style, const std::string& text, int32_t right,
 
 lv_obj_t* drawFitted(const Style& style, const std::string& text, int32_t x, int32_t right,
                      int32_t baseline) {
-  const auto width = [&style](const std::string& s) { return textWidth(s, style.font); };
-  return draw(style, truncateToWidth(text, right - x, width), x, baseline);
+  return fittedLabel(lv_screen_active(), style, text, {x, right, baseline});
 }
 
 void drawSeparator(int32_t y) {
@@ -177,6 +146,7 @@ void drawSentence(const std::string& text, uint32_t color, int32_t baseline) {
 
 void TouchscreenBoardView::render(const DepartureBoard& board, time_t now,
                                   std::optional<time_t> staleSince) {
+  if (!board.stopName.empty()) stationName_ = board.stopName;
   const bool old = staleSince.has_value();
   startScreen(board.stopName, now);
   int32_t top = kListTop;
@@ -200,11 +170,11 @@ void TouchscreenBoardView::renderStarting() {
 }
 
 void TouchscreenBoardView::renderLoading(time_t now) {
-  startScreen("", now);
+  startScreen(stationName_, now);
   drawSentence("Loading departures", kDim, kListTop + kRowBaseline);
 }
 
 void TouchscreenBoardView::renderNoConnection(time_t now) {
-  startScreen("", now);
+  startScreen(stationName_, now);
   drawSentence("No connection, still trying", kDim, kListTop + kRowBaseline);
 }
