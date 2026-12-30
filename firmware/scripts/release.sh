@@ -2,7 +2,7 @@
 # The steps of .github/workflows/release.yml, so that they also run on a Mac:
 #   release.sh next               the version that the commits since the last one make
 #   release.sh summary VERSION    what that version brings, as Markdown
-#   release.sh onmain TAG         the commit of the tag is on origin/main
+#   release.sh onmain COMMIT      the commit is on origin/main
 #   release.sh check TAG          the tag is vX.Y.Z and the public key is there
 #   release.sh build TAG FOLDER   build the firmware of this tag, without the private key
 #   release.sh size FIRMWARE      it fits an app slot
@@ -74,10 +74,10 @@ summary() {
   printf '%s\n' "$log" | LC_ALL=C tr '\r' ' ' | LC_ALL=C cut -b 1-200 | LC_ALL=C sed 's/^/    /'
 }
 
-# Stops a mistake. A tagged commit that changes this script gets past it: see README.
+# Stops a mistake. What keeps the key from other code is the environment: see README.
 onmain() {
-  git merge-base --is-ancestor "refs/tags/$1^{commit}" refs/remotes/origin/main ||
-    fail "the commit of $1 is not on main"
+  git merge-base --is-ancestor "$1^{commit}" refs/remotes/origin/main ||
+    fail "the commit $1 is not on main"
 }
 
 check() {
@@ -124,7 +124,7 @@ sign() {
   # Out of the environment first, so that no program started here gets it.
   key=${UPDATE_SIGNING_KEY:-}
   unset UPDATE_SIGNING_KEY
-  onmain "$tag"
+  onmain HEAD
   check "$tag"
   [ -n "$key" ] || fail "the secret UPDATE_SIGNING_KEY is empty, see README"
   bytes=$(size_of "$folder/firmware.bin")
@@ -149,7 +149,14 @@ verify() {
 
 publish() {
   tag=$1 folder=$2
-  onmain "$tag"
+  commit=$(git rev-parse HEAD) || fail "no commit to release"
+  onmain "$commit"
+  # Publishing makes the tag, but keeps one that is there already. Annotated tags list twice,
+  # their commit last.
+  remote=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}") ||
+    fail "cannot ask origin for the tag $tag"
+  tagged=$(printf '%s\n' "$remote" | tail -n 1 | cut -f 1)
+  [ -z "$tagged" ] || [ "$tagged" = "$commit" ] || fail "$tag already exists on another commit"
   # releases/latest/download/ is what Devices ask. No releases is fine, a failed lookup is not.
   releases=$(gh release list --limit 1000 --json tagName,isDraft,isLatest \
     --jq '.[] | "\(.tagName) \(.isDraft) \(.isLatest)"') || fail "cannot list the releases"
@@ -162,9 +169,10 @@ publish() {
     [ "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -n 1)" = "$tag" ] ||
     fail "$tag is not newer than the latest release, $latest"
   # The names never change. A Device sees nothing until all of them are uploaded.
-  gh release create "$tag" --draft --verify-tag --title "$tag" --generate-notes \
+  gh release create "$tag" --draft --target "$commit" --title "$tag" --generate-notes \
     "$folder/firmware.bin" "$folder/manifest.json" "$folder/manifest.sig" \
-    "$folder/firmware-usb.bin" "$folder/LICENSES.txt"
+    "$folder/firmware-usb.bin" "$folder/LICENSES.txt" ||
+    fail "no draft. If main changed .github/workflows since this run started, start a new run"
   gh release edit "$tag" --draft=false --latest
 }
 
