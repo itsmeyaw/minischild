@@ -5,8 +5,8 @@
 void setUp() {}
 void tearDown() {}
 
-void test_without_an_argument_the_station_is_marienplatz() {
-  TEST_ASSERT_EQUAL_STRING("de:09162:2", stationArgument({})->c_str());
+void test_without_an_argument_no_station_is_given() {
+  TEST_ASSERT_EQUAL_STRING("", stationArgument({})->c_str());
 }
 
 void test_the_argument_is_the_station_id() {
@@ -21,7 +21,7 @@ void test_empty_ids_options_and_further_arguments_are_refused() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_without_an_argument_the_station_is_marienplatz);
+  RUN_TEST(test_without_an_argument_no_station_is_given);
   RUN_TEST(test_the_argument_is_the_station_id);
   RUN_TEST(test_empty_ids_options_and_further_arguments_are_refused);
   return UNITY_END();

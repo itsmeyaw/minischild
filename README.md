@@ -53,9 +53,9 @@ No board needed. Install SDL2 (`brew install sdl2`; macOS already has libcurl), 
 pio run -e simulator -t exec
 ```
 
-A window shows the 480x320 Departure Board at double size with live MVV Departures, in Munich time. The mouse is the finger: click the board, then Settings, then Station, and type a few letters of a Station's name to choose it.
+A window shows the Device's 480x320 screen at double size, with live MVV Departures in Munich time. The mouse is the finger. The first start asks for WiFi, then for a Station: the networks are made up, `Home` has the password `mypassword` and `Cafe` is open. Later, click the board, then Settings.
 
-The choice is kept in `firmware/simulator-settings.json` and shown again at the next start; before the first choice it is Marienplatz. To show another Station for one run without saving it, give its ID:
+What you choose is kept in `firmware/simulator-settings.json` for the next start; delete it to see the first start again. To show a Station for one run without saving it, and without the first start, give its ID:
 
 ```sh
 pio run -e simulator -t exec -a de:09162:6
