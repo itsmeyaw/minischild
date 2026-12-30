@@ -41,7 +41,7 @@
 #endif
 
 #define LV_USE_LABEL 1
-#define LV_USE_BUTTONMATRIX 0
+#define LV_USE_BUTTONMATRIX 1
 #define LV_USE_KEYBOARD 0
 #define LV_USE_TEXTAREA 0
 #define LV_USE_IMAGE 0
@@ -57,7 +57,7 @@
 #define LV_USE_DROPDOWN 0
 #define LV_USE_IMAGEBUTTON 0
 #define LV_USE_LED 0
-#define LV_USE_LINE 0
+#define LV_USE_LINE 1
 #define LV_USE_LIST 0
 #define LV_USE_MENU 0
 #define LV_USE_MSGBOX 0
