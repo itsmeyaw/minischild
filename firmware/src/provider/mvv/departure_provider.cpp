@@ -40,8 +40,7 @@ MvvDepartureProvider::MvvDepartureProvider(HttpGet& http, std::string stationId,
 FetchResult MvvDepartureProvider::fetch() {
   FetchResult result = fetchBoard();
   // A Station with no departures has no name on its board; look it up instead.
-  if (DepartureBoard* board = std::get_if<DepartureBoard>(&result);
-      board && board->stopName.empty()) {
+  if (auto* board = std::get_if<DepartureBoard>(&result); board && board->stopName.empty()) {
     board->stopName = stopName_.get();
   }
   return result;
