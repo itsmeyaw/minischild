@@ -6,8 +6,8 @@
 #include "board/connection_watchdog.h"
 
 // Call from loop(). The core's auto-reconnect gives up after some disconnect reasons, so retry too.
-inline void keepWifi(ConnectionWatchdog& watchdog) {
-  switch (watchdog.check(WiFi.status() == WL_CONNECTED, millis())) {
+inline void keepWifi(ConnectionWatchdog& watchdog, bool mayRestart) {
+  switch (watchdog.check(WiFi.status() == WL_CONNECTED, millis(), mayRestart)) {
     case WatchdogAction::Reconnect:
       Serial.println("WiFi down, reconnecting");
       WiFi.reconnect();
