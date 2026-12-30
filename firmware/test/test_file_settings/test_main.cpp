@@ -10,7 +10,7 @@ static const char* const kPath = ".pio/test_file_settings.json";
 void setUp() { std::remove(kPath); }
 void tearDown() { std::remove(kPath); }
 
-static Settings at(const char* stationId) { return {{stationId, {}, {}}, "simulator", ""}; }
+static Settings at(const char* stationId) { return {{stationId, {}, {}}, "simulator", "", {}}; }
 
 void test_nothing_is_stored_before_the_first_save() {
   TEST_ASSERT_FALSE(FileSettingsBackend(kPath).read().has_value());

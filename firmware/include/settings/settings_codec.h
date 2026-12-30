@@ -36,6 +36,41 @@ inline void writeStrings(JsonArray array, const std::vector<std::string>& string
   for (const std::string& s : strings) array.add(s);
 }
 
+// What cannot be read falls back to the default: brightness and Night Hours are not worth losing
+// the rest for.
+inline int readLevel(JsonVariantConst value, int fallback) {
+  return value.is<int>() ? backlightPercent(value.as<int>()) : fallback;
+}
+
+inline bool isHalfHour(int minute) { return minute >= 0 && minute < 24 * 60 && minute % 30 == 0; }
+
+inline DisplaySettings readDisplay(JsonObjectConst root) {
+  DisplaySettings display;
+  display.dayBacklight = readLevel(root["dayLevel"], display.dayBacklight);
+  display.nightBacklight = readLevel(root["nightLevel"], display.nightBacklight);
+  NightHours& hours = display.nightHours;
+  hours.on = !(root["nightOff"] | false);
+  const int start = root["nightStart"] | hours.start;
+  const int end = root["nightEnd"] | hours.end;
+  if (isHalfHour(start) && isHalfHour(end) && start != end) {
+    hours.start = start;
+    hours.end = end;
+  }
+  return display;
+}
+
+// Only what differs from the defaults: while nothing was changed here, the document stays as
+// firmware that knows none of this wrote it, to which an update can be undone.
+inline void writeDisplay(JsonDocument& doc, const DisplaySettings& display) {
+  const DisplaySettings defaults;
+  if (display.dayBacklight != defaults.dayBacklight) doc["dayLevel"] = display.dayBacklight;
+  if (display.nightBacklight != defaults.nightBacklight) doc["nightLevel"] = display.nightBacklight;
+  const NightHours& hours = display.nightHours;
+  if (!hours.on) doc["nightOff"] = true;
+  if (hours.start != defaults.nightHours.start) doc["nightStart"] = hours.start;
+  if (hours.end != defaults.nightHours.end) doc["nightEnd"] = hours.end;
+}
+
 inline std::string serialize(const JsonDocument& doc) {
   std::string out;
   serializeJson(doc, out);
@@ -72,6 +107,7 @@ inline SettingsResult decodeSettings(std::string_view json) {
   if (settings.wifiPassword.size() > kMaxWifiPasswordSize) {
     return SettingsError{"wifiPassword over 64 bytes"};
   }
+  settings.display = settings_codec::readDisplay(root);
   return settings;
 }
 
@@ -83,5 +119,6 @@ inline std::string encodeSettings(const Settings& settings) {
   settings_codec::writeStrings(doc["platforms"].to<JsonArray>(), settings.boardSelection.platforms);
   doc["wifiSsid"] = settings.wifiSsid;
   doc["wifiPassword"] = settings.wifiPassword;
+  settings_codec::writeDisplay(doc, settings.display);
   return settings_codec::serialize(doc);
 }

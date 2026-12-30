@@ -45,7 +45,7 @@ void addNetworks(FakeWifi& wifi) {
 void run(const std::string& argument) {
   FileSettingsBackend file("simulator-settings.json");
   // With a Station given, an empty file counts as set up.
-  const Settings givenStation{{argument, {}, {}}, "Home", "mypassword"};
+  const Settings givenStation{{argument, {}, {}}, "Home", "mypassword", {}};
   SettingsStore settings(file, argument.empty() ? Settings{} : givenStation);
   const Settings stored = settings.load();
   BoardSelection selection = stored.boardSelection;

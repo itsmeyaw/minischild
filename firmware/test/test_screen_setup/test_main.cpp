@@ -122,7 +122,7 @@ class FakeRunner : public JobRunner {
 };
 
 static Settings storedSettings() {
-  return {{"de:09162:2", {"ddb:920S1: :H"}, {"1"}}, "home", "secret123"};
+  return {{"de:09162:2", {"ddb:920S1: :H"}, {"1"}}, "home", "secret123", {}};
 }
 
 // Everything one test uses, made anew for each.
@@ -1108,7 +1108,7 @@ void test_a_first_start_neither_times_out_nor_leads_to_the_board() {
 }
 
 void test_a_first_start_cut_after_wifi_continues_at_the_station() {
-  startNewDevice({{}, "home", "secret123"});
+  startNewDevice({{}, "home", "secret123", {}});
 
   assertShows("Station name");
   TEST_ASSERT_TRUE(f->setup->isFirstStart());
