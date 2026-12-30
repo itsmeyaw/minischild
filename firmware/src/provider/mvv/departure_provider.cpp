@@ -8,38 +8,16 @@
 
 #include "provider/mvv/departures_url.h"
 #include "provider/mvv/get_departures.h"
-#include "provider/mvv/get_json.h"
 #include "provider/mvv/setup_lookups.h"
-#include "provider/mvv/stop_name_parser.h"
 
 MvvDepartureProvider::MvvDepartureProvider(HttpGet& http, std::string stationId,
                                            std::vector<std::string> routeDirectionIds)
     : http_(http),
       stationId_(std::move(stationId)),
       routeDirections_(std::move(routeDirectionIds),
-                       [this] { return mvvRouteDirectionIds(http_, stationId_); }),
-      stopName_([this] {
-        return getJson<StopNameResult>(
-            http_, mvvStopFinderUrl(stationId_),
-            [this](const std::string& body) { return parseMvvStopName(body, stationId_); });
-      }) {}
+                       [this] { return mvvRouteDirectionIds(http_, stationId_); }) {}
 
 FetchResult MvvDepartureProvider::fetch() {
-  FetchResult result = fetchBoard();
-  // A Station with no departures has no name on its board; look it up instead.
-  if (auto* board = std::get_if<DepartureBoard>(&result); board && board->stopName.empty()) {
-    board->stopName = stopName_.get();
-  }
-  return result;
-}
-
-void MvvDepartureProvider::select(const BoardSelection& selection) {
-  stationId_ = selection.stationId;
-  routeDirections_.select(selection.routeDirectionIds);
-  stopName_.reset();
-}
-
-FetchResult MvvDepartureProvider::fetchBoard() {
   const RouteDirectionsResult routeDirections = routeDirections_.get();
   if (const FetchError* error = std::get_if<FetchError>(&routeDirections)) return *error;
   const auto& ids = std::get<std::vector<std::string>>(routeDirections);
@@ -47,4 +25,9 @@ FetchResult MvvDepartureProvider::fetchBoard() {
   // MVV rejects a departures request without lines; a Station without Route Directions has none.
   if (ids.empty()) return DepartureBoard{"", now, {}};
   return getMvvDepartures(http_, mvvDeparturesUrl(stationId_, ids, now), now);
+}
+
+void MvvDepartureProvider::select(const BoardSelection& selection) {
+  stationId_ = selection.stationId;
+  routeDirections_.select(selection.routeDirectionIds);
 }

@@ -6,7 +6,6 @@
 #include "provider/departure_provider.h"
 #include "provider/http_get.h"
 #include "provider/mvv/route_directions.h"
-#include "provider/mvv/stop_name_cache.h"
 
 class MvvDepartureProvider : public DepartureProvider {
  public:
@@ -21,10 +20,7 @@ class MvvDepartureProvider : public DepartureProvider {
   void select(const BoardSelection& selection) override;
 
  private:
-  FetchResult fetchBoard();
-
   HttpGet& http_;
   std::string stationId_;
   RouteDirections routeDirections_;
-  StopNameCache stopName_;
 };

@@ -18,7 +18,6 @@ static const char* const kOneDeparture =
     R"("departurePlanned":"23:33","departureLive":"23:33"}]})";
 static const char* const kNoDeparture = R"({"error":"","departures":[]})";
 static const char* const kLines = R"({"error":"","lines":[{"stateless":"swm:010U6:G:R:016"}]})";
-static const char* const kStopName = R"({"locations":[{"id":"de:09162:2","name":"Marienplatz"}]})";
 
 // Answers requests in the order given and remembers what was asked for.
 class FakeHttp : public HttpGet {
@@ -90,35 +89,23 @@ void test_failed_route_direction_lookup_is_the_error_and_is_tried_again() {
   boardOf(provider.fetch());
 }
 
-void test_without_departures_looks_up_the_station_name_once() {
-  http.answers = {std::string(kNoDeparture), std::string(kStopName), std::string(kNoDeparture)};
-  MvvDepartureProvider provider(http, kStation, directions());
-
-  TEST_ASSERT_EQUAL_STRING("Marienplatz", boardOf(provider.fetch()).stopName.c_str());
-  TEST_ASSERT_EQUAL_STRING("Marienplatz", boardOf(provider.fetch()).stopName.c_str());
-
-  TEST_ASSERT_EQUAL(3, http.urls.size());
-  TEST_ASSERT_EQUAL_STRING(mvvStopFinderUrl(kStation).c_str(), http.urls[1].c_str());
-}
-
-void test_failed_station_name_lookup_leaves_the_name_empty_and_is_tried_again() {
-  http.answers = {std::string(kNoDeparture), FetchError{"HTTP 500"}, std::string(kNoDeparture),
-                  std::string(kStopName)};
+// The header has the name saved with the settings, so the provider asks nothing for one.
+void test_a_board_without_departures_has_no_name_and_asks_for_nothing_more() {
+  http.answers = {std::string(kNoDeparture)};
   MvvDepartureProvider provider(http, kStation, directions());
 
   TEST_ASSERT_EQUAL_STRING("", boardOf(provider.fetch()).stopName.c_str());
-  TEST_ASSERT_EQUAL_STRING("Marienplatz", boardOf(provider.fetch()).stopName.c_str());
+  TEST_ASSERT_EQUAL(1, http.urls.size());
 }
 
 void test_station_without_route_directions_has_an_empty_board_without_asking_for_departures() {
-  http.answers = {std::string(R"({"error":"","lines":[]})"), std::string(kStopName)};
+  http.answers = {std::string(R"({"error":"","lines":[]})")};
   MvvDepartureProvider provider(http, kStation, {});
 
   const DepartureBoard board = boardOf(provider.fetch());
 
   TEST_ASSERT_EQUAL(0, board.departures.size());
-  TEST_ASSERT_EQUAL_STRING("Marienplatz", board.stopName.c_str());
-  TEST_ASSERT_EQUAL(2, http.urls.size());
+  TEST_ASSERT_EQUAL(1, http.urls.size());
 }
 
 void test_request_errors_and_bad_answers_are_the_fetch_error() {
@@ -132,33 +119,25 @@ void test_request_errors_and_bad_answers_are_the_fetch_error() {
 }
 
 void test_select_asks_for_the_new_station_and_forgets_what_it_looked_up() {
-  http.answers = {std::string(kLines),
-                  std::string(kNoDeparture),
-                  std::string(kStopName),
-                  std::string(kLines),
-                  std::string(kNoDeparture),
-                  std::string(R"({"locations":[{"id":"de:09162:6","name":"Hauptbahnhof"}]})")};
+  http.answers = {std::string(kLines), std::string(kNoDeparture), std::string(kLines),
+                  std::string(kNoDeparture)};
   MvvDepartureProvider provider(http, kStation, {});
   provider.fetch();
 
   provider.select(BoardSelection{"de:09162:6", {}, {}});
+  boardOf(provider.fetch());
 
-  TEST_ASSERT_EQUAL_STRING("Hauptbahnhof", boardOf(provider.fetch()).stopName.c_str());
-  TEST_ASSERT_EQUAL(6, http.urls.size());
-  TEST_ASSERT_EQUAL_STRING(mvvAvailableLinesUrl("de:09162:6").c_str(), http.urls[3].c_str());
+  TEST_ASSERT_EQUAL(4, http.urls.size());
+  TEST_ASSERT_EQUAL_STRING(mvvAvailableLinesUrl("de:09162:6").c_str(), http.urls[2].c_str());
 }
 
-void test_the_header_name_leaves_out_munich_wherever_it_comes_from() {
-  const char* const departure =
+void test_the_boards_name_leaves_out_munich() {
+  http.answers = {std::string(
       R"json({"error":"","departures":[{"station":{"name":"M\u00fcnchen, Hauptbahnhof  (U, Tram)"},)json"
-      R"json("departureDate":"20261019","departurePlanned":"23:33"}]})json";
-  const char* const stopName =
-      R"({"locations":[{"id":"de:09162:2","name":"M\u00fcnchen, Marienplatz"}]})";
-  http.answers = {std::string(departure), std::string(kNoDeparture), std::string(stopName)};
+      R"json("departureDate":"20261019","departurePlanned":"23:33"}]})json")};
   MvvDepartureProvider provider(http, kStation, directions());
 
   TEST_ASSERT_EQUAL_STRING("Hauptbahnhof (U, Tram)", boardOf(provider.fetch()).stopName.c_str());
-  TEST_ASSERT_EQUAL_STRING("Marienplatz", boardOf(provider.fetch()).stopName.c_str());
 }
 
 // MVV now and then sends just the first 5 Departures of its answer.
@@ -208,12 +187,11 @@ int main() {
   RUN_TEST(test_requests_the_departures_of_the_station_and_route_directions);
   RUN_TEST(test_without_route_directions_looks_up_all_of_the_stations_once);
   RUN_TEST(test_failed_route_direction_lookup_is_the_error_and_is_tried_again);
-  RUN_TEST(test_without_departures_looks_up_the_station_name_once);
-  RUN_TEST(test_failed_station_name_lookup_leaves_the_name_empty_and_is_tried_again);
+  RUN_TEST(test_a_board_without_departures_has_no_name_and_asks_for_nothing_more);
   RUN_TEST(test_station_without_route_directions_has_an_empty_board_without_asking_for_departures);
   RUN_TEST(test_request_errors_and_bad_answers_are_the_fetch_error);
   RUN_TEST(test_select_asks_for_the_new_station_and_forgets_what_it_looked_up);
-  RUN_TEST(test_the_header_name_leaves_out_munich_wherever_it_comes_from);
+  RUN_TEST(test_the_boards_name_leaves_out_munich);
   RUN_TEST(test_an_answer_of_5_is_asked_for_again_and_the_longer_one_shown);
   RUN_TEST(test_an_answer_of_5_stays_when_asking_again_fails);
   RUN_TEST(test_an_answer_of_5_is_asked_for_only_once_more);

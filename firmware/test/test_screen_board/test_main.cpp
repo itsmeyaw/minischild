@@ -171,6 +171,13 @@ void test_no_departures_says_so() {
   assertImage("no_departures");
 }
 
+// Only with settings saved before the name was: a Station picked now always brings its own.
+void test_without_any_name_the_header_shows_the_date_and_time_alone() {
+  show({}, "");
+
+  assertTexts({"14:32", "Tue 29 Dec", "No upcoming departures"});
+}
+
 void test_departures_on_other_platforms_only_say_that_the_platforms_are_why() {
   Departure other = due("U3", "Moosach", 2);
   other.platformCode = "2";
@@ -351,6 +358,7 @@ int main() {
   RUN_TEST(test_canceled_departure_shows_its_time_and_canceled);
   RUN_TEST(test_no_data_looks_like_a_departure_without_delay);
   RUN_TEST(test_no_departures_says_so);
+  RUN_TEST(test_without_any_name_the_header_shows_the_date_and_time_alone);
   RUN_TEST(test_departures_on_other_platforms_only_say_that_the_platforms_are_why);
   RUN_TEST(test_old_data_shows_clock_times_and_the_last_update);
   RUN_TEST(test_no_connection_says_the_device_keeps_trying);
