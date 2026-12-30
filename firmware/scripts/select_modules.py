@@ -1,25 +1,15 @@
 # Builds everything under src/ except the Mac-only simulator/ and the view and provider folders,
 # plus the picked view and provider.
 # The VIEW and PROVIDER environment variables override custom_view and custom_provider in
-# platformio.ini. Also defines FIRMWARE_VERSION from git describe.
+# platformio.ini. Also defines FIRMWARE_VERSION with scripts/version.py.
 import os
-import subprocess
 import sys
 
 Import("env")
 
+sys.path.append(os.path.join(env.subst("$PROJECT_DIR"), "scripts"))
 
-def firmware_version(project_dir):
-    try:
-        return subprocess.check_output(
-            ["git", "describe", "--tags", "--match", "v*", "--always", "--dirty"],
-            cwd=project_dir,
-            stderr=subprocess.DEVNULL,
-            universal_newlines=True,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-
+from version import firmware_version
 
 src = env.subst("$PROJECT_SRC_DIR")
 selected = {}
