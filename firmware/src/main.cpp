@@ -8,6 +8,7 @@
 #include "board/clock.h"
 #include "board/connection_watchdog.h"
 #include "config.h"
+#include "device/keep_wifi.h"
 #include "settings/nvs_settings_backend.h"
 #include "settings/settings_store.h"
 #include "setup.h"
@@ -58,19 +59,7 @@ void setup() {
 }
 
 void loop() {
-  // The core's auto-reconnect gives up after some disconnect reasons, so retry here too.
-  switch (watchdog.check(WiFi.status() == WL_CONNECTED, millis())) {
-    case WatchdogAction::Reconnect:
-      Serial.println("WiFi down, reconnecting");
-      WiFi.reconnect();
-      break;
-    case WatchdogAction::Restart:
-      Serial.println("WiFi down too long, restarting");
-      ESP.restart();
-      break;
-    case WatchdogAction::None:
-      break;
-  }
+  keepWifi(watchdog);
   // Heap figures tell a fragmented heap (TLS needs two ~16 KB blocks) from a network error.
   if (std::optional<FetchError> error = controller->tick()) {
     Serial.printf("%s (free heap %u, largest block %u)\n", error->message.c_str(),

@@ -213,6 +213,14 @@ void test_no_connection_says_the_device_keeps_trying() {
   assertImage("no_connection");
 }
 
+// Before the clock is set there is no time to show.
+void test_starting_says_it_is_connecting_and_shows_no_time() {
+  TouchscreenBoardView::renderStarting();
+
+  assertTexts({"Connecting"});
+  assertImage("starting");
+}
+
 void test_loading_shows_the_header_and_says_so() {
   f->view.renderLoading(NOW, Refresh::Full);
 
@@ -288,6 +296,7 @@ int main() {
   RUN_TEST(test_no_departures_says_so);
   RUN_TEST(test_old_data_shows_clock_times_and_the_last_update);
   RUN_TEST(test_no_connection_says_the_device_keeps_trying);
+  RUN_TEST(test_starting_says_it_is_connecting_and_shows_no_time);
   RUN_TEST(test_loading_shows_the_header_and_says_so);
   RUN_TEST(test_long_headsign_is_shortened_before_delay_and_minutes);
   RUN_TEST(test_long_route_name_is_shortened_and_leaves_room_for_the_headsign);

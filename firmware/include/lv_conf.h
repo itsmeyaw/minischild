@@ -4,6 +4,11 @@
 
 #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
 #define LV_MEM_SIZE (128U * 1024U)
+/* On the Device the pool is in PSRAM: internal memory is what WiFi and TLS need. */
+#ifdef ESP_PLATFORM
+#define LV_MEM_POOL_INCLUDE <esp32-hal-psram.h>
+#define LV_MEM_POOL_ALLOC ps_malloc
+#endif
 #define LV_FONT_MONTSERRAT_14 0
 #define LV_FONT_CUSTOM_DECLARE       \
   LV_FONT_DECLARE(inter_regular_16)  \
