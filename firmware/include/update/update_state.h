@@ -5,6 +5,7 @@ enum class UpdateState {
   Development,  // not a release build, so it never checks
   NoKey,        // built without a public key, so it never checks
   Idle,         // nothing was checked since the start
+  OnTrial,      // the running version is not kept yet, so nothing is installed over the one before
   Checking,
   UpToDate,
   NothingPublished,

@@ -171,6 +171,35 @@ void test_development_builds_and_builds_without_a_key_never_check() {
   TEST_ASSERT_EQUAL(UpdateState::NoKey, keyless.status().state);
 }
 
+void test_installs_nothing_while_the_running_version_is_on_trial() {
+  f->source.publish("v1.2.0");
+  Updater updater = made({"v1.1.0", true, "", true});
+
+  updater.check();
+  updater.tick(NOW, true, 0);
+  updater.tick(NOW + 24 * 60 * 60, true, 0);
+
+  TEST_ASSERT_TRUE(f->runner.jobs.empty());
+  TEST_ASSERT_FALSE(updater.canCheck());
+  TEST_ASSERT_EQUAL(UpdateState::OnTrial, updater.status().state);
+  TEST_ASSERT_EQUAL_STRING("v1.1.0", updater.status().version.c_str());
+}
+
+void test_the_check_after_a_start_comes_after_the_trial() {
+  Updater updater = made({"v1.1.0", true, "", true});
+  updater.tick(NOW, true, 30);
+  updater.tick(NOW + 120, true, 30);
+
+  updater.kept();
+
+  TEST_ASSERT_EQUAL(UpdateState::Idle, updater.status().state);
+  TEST_ASSERT_TRUE(updater.canCheck());
+  updater.tick(NOW + 121, true, 30);
+  TEST_ASSERT_TRUE(f->runner.jobs.empty());
+  updater.tick(NOW + 181, true, 30);
+  TEST_ASSERT_EQUAL(1, f->runner.jobs.size());
+}
+
 void test_checks_by_itself_when_due_and_allowed() {
   Updater updater = made();
 
@@ -218,6 +247,8 @@ void test_every_state_says_what_the_owner_can_understand() {
                            says(UpdateState::Damaged).c_str());
   TEST_ASSERT_EQUAL_STRING("Update failed|It could not be saved|!",
                            says(UpdateState::NotSaved).c_str());
+  TEST_ASSERT_EQUAL_STRING("Trying out v1.1.0|It is kept after 2 minutes on WiFi",
+                           says(UpdateState::OnTrial).c_str());
   TEST_ASSERT_EQUAL_STRING("Development build|It does not update over WiFi",
                            says(UpdateState::Development).c_str());
   TEST_ASSERT_EQUAL_STRING("Built without an update key|It does not update over WiFi",
@@ -239,6 +270,8 @@ int main() {
   RUN_TEST(test_refuses_one_that_does_not_fit_the_slot);
   RUN_TEST(test_passes_on_how_an_install_failed);
   RUN_TEST(test_development_builds_and_builds_without_a_key_never_check);
+  RUN_TEST(test_installs_nothing_while_the_running_version_is_on_trial);
+  RUN_TEST(test_the_check_after_a_start_comes_after_the_trial);
   RUN_TEST(test_checks_by_itself_when_due_and_allowed);
   RUN_TEST(test_every_state_says_what_the_owner_can_understand);
   return UNITY_END();

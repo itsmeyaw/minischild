@@ -15,15 +15,16 @@
 
 // What runs now, as far as updates care.
 struct Firmware {
-  std::string version;  // vX.Y.Z for a release build
-  bool hasKey;          // it was built with a public key
-  std::string undone;   // the version that failed here and was undone, "" for none
+  std::string version;   // vX.Y.Z for a release build
+  bool hasKey;           // it was built with a public key
+  std::string undone;    // the version that failed here and was undone, "" for none
+  bool onTrial = false;  // it was installed over WiFi and is not kept yet
 };
 
 struct UpdateStatus {
   UpdateState state;
   std::string running;  // the installed version
-  std::string version;  // the one being installed or undone, else ""
+  std::string version;  // the one on trial, being installed or undone, else ""
 };
 
 // Looks for a newer Release, by itself or when asked, and installs it (ADR 0012). Everything that
@@ -31,10 +32,16 @@ struct UpdateStatus {
 class Updater {
  public:
   Updater(UpdateSource& source, JobRunner& runner, Firmware firmware)
-      : source_(source), runner_(runner), firmware_(std::move(firmware)) {
+      : source_(source),
+        runner_(runner),
+        firmware_(std::move(firmware)),
+        onTrial_(firmware_.onTrial) {
     if (!firmware_.hasKey) state_ = UpdateState::NoKey;
     if (!releaseVersion(firmware_.version)) state_ = UpdateState::Development;
   }
+
+  // The running version is kept: from now on others may be installed.
+  void kept() { onTrial_ = false; }
 
   // The nightly check, when it is due and may start now; the clock must be set. random is a new
   // random number.
@@ -53,12 +60,13 @@ class Updater {
 
   // Whether check() would do anything now.
   bool canCheck() const {
-    return state_ != UpdateState::Development && state_ != UpdateState::NoKey &&
+    return !onTrial_ && state_ != UpdateState::Development && state_ != UpdateState::NoKey &&
            state_ != UpdateState::Checking && state_ != UpdateState::Installing &&
            state_ != UpdateState::Installed;
   }
 
   UpdateStatus status() const {
+    if (onTrial_) return {UpdateState::OnTrial, firmware_.version, firmware_.version};
     if (state_ == UpdateState::Idle && isNewer(firmware_.undone, firmware_.version)) {
       return {UpdateState::Undone, firmware_.version, firmware_.undone};
     }
@@ -111,6 +119,7 @@ class Updater {
   UpdateSource& source_;
   JobRunner& runner_;
   const Firmware firmware_;
+  bool onTrial_;
   UpdateSchedule schedule_;
   UpdateState state_ = UpdateState::Idle;
   std::string offered_;

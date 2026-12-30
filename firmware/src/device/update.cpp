@@ -185,14 +185,18 @@ std::string UpdateTrial::begin(const std::string& running) {
   return record.failed;
 }
 
-void UpdateTrial::confirm() {
-  if (!onTrial_) return;
+bool UpdateTrial::tick(bool onWifi) {
+  return onTrial_ && clock_.keeps(millis(), onWifi) && confirm();
+}
+
+bool UpdateTrial::confirm() {
   // The timer stops only once the version is kept: if this fails, the undo still comes.
-  if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) return;
+  if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) return false;
   esp_timer_stop(undo_);
   onTrial_ = false;
   TrialRecord record = loadTrial();
   record.trying.clear();
   saveTrial(record);
   Serial.println("Update: this version is confirmed");
+  return true;
 }

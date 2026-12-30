@@ -19,6 +19,8 @@ inline UpdateMessage updateMessage(const UpdateStatus& status) {
       return {"Built without an update key", "It does not update over WiFi"};
     case UpdateState::Idle:
       return {};
+    case UpdateState::OnTrial:
+      return {"Trying out " + status.version, "It is kept after 2 minutes on WiFi"};
     case UpdateState::Checking:
       return {"Checking\u2026", ""};
     case UpdateState::UpToDate:

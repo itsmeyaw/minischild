@@ -757,6 +757,25 @@ void test_check_says_why_it_did_not_install() {
   assertRefusal("This version cannot read it", "version_unreadable");
 }
 
+void test_a_version_on_trial_is_named_until_it_is_kept() {
+  restart({"v1.1.0", true, "", true});
+  f->source.publish("v1.2.0");
+  openVersionScreen();
+
+  assertShows("Trying out v1.1.0");
+  assertShows("It is kept after 2 minutes on WiFi");
+  assertImage("version_trial");
+  check();
+  TEST_ASSERT_TRUE(f->source.installed.empty());
+
+  f->updater.kept();
+  MemoryScreen::wait(200);
+
+  assertShows("Installed");
+  TEST_ASSERT_EQUAL(0, f->source.installed.size());
+  assertImage("version_trial_kept");
+}
+
 void test_an_undone_version_is_told_before_and_after_a_check() {
   restart({"v1.0.0", true, "v1.1.0"});
   f->source.publish("v1.1.0");
@@ -1911,6 +1930,7 @@ int main() {
   RUN_TEST(test_no_restart_while_another_setup_screen_is_open);
   RUN_TEST(test_check_says_why_it_failed);
   RUN_TEST(test_check_says_why_it_did_not_install);
+  RUN_TEST(test_a_version_on_trial_is_named_until_it_is_kept);
   RUN_TEST(test_an_undone_version_is_told_before_and_after_a_check);
   RUN_TEST(test_development_builds_and_builds_without_a_key_say_that_they_do_not_update);
   RUN_TEST(test_a_first_start_leads_through_wifi_and_station_to_the_board);
