@@ -25,6 +25,7 @@ constexpr int32_t kOldRowBaseline = 28;
 constexpr int32_t kNoticeTop = kListTop + 6 * kOldRowHeight;
 constexpr int32_t kNoticeBaseline = kNoticeTop + 28;
 constexpr int32_t kRouteWidth = 52;
+constexpr int32_t kMaxRouteWidth = 160;  // a longer Route name is shortened
 constexpr int32_t kGap = 12;       // before the minutes, and before whatever follows a Headsign
 constexpr int32_t kRouteGap = 8;   // narrow enough that three digits stay in the column
 constexpr int32_t kUnitGap = 5;    // between the number and "min"
@@ -152,10 +153,11 @@ void drawRow(const Departure& d, time_t now, bool old, int32_t top) {
   const bool skipped = d.scheduleRelationship == ScheduleRelationship::Skipped;
   const int32_t baseline = top + (old ? kOldRowBaseline : kRowBaseline);
   const Style route{skipped ? &inter_regular_22 : &inter_semibold_22, skipped ? kDim : kText};
-  draw(route, d.routeShortName, kMargin, baseline);
+  const lv_obj_t* name =
+      drawFitted(route, d.routeShortName, kMargin, kMargin + kMaxRouteWidth, baseline);
   // A long Route name pushes its Headsign along instead of running into it.
-  const int32_t headsign = std::max(kMargin + kRouteWidth,
-                                    kMargin + textWidth(d.routeShortName, route.font) + kRouteGap);
+  const int32_t headsign = std::max(
+      kMargin + kRouteWidth, kMargin + textWidth(lv_label_get_text(name), route.font) + kRouteGap);
   const int32_t status = drawStatus(d, now, old, baseline);
   lv_obj_t* label = drawFitted({&inter_regular_22, route.color}, d.tripHeadsign, headsign,
                                status - kGap, baseline);
