@@ -12,7 +12,7 @@ Owners are the maintainer and friends who are given a Device; they set it up on 
 
 ## Product Purpose
 
-Minischild is a small always-on display (ESP32) that shows the upcoming public transport departures at one MVV station. Its touchscreen sets the Device's Board Selection and WiFi credentials, so no phone app is needed. Success: a Device is showing the right Departure Board in a few minutes, with no cloud account and no hand-edited `config.h` for day-to-day changes.
+Minischild is a small always-on display (ESP32-S3) that shows the upcoming public transport departures at one MVV station. Its touchscreen sets the Device's Board Selection and WiFi credentials, so no phone app is needed. Success: a Device is showing the right Departure Board in a few minutes, with no cloud account and no hand-edited `config.h` for day-to-day changes.
 
 ## Positioning
 

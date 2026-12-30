@@ -15,10 +15,3 @@ class JobRunner {
   // Applies the results of finished jobs; call from the UI loop.
   virtual void poll() = 0;
 };
-
-// Runs and applies each job within run(), for a UI that may block, and for tests.
-class ImmediateRunner : public JobRunner {
- public:
-  void run(Job job) override { job()(); }
-  void poll() override {}
-};

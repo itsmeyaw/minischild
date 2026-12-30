@@ -176,7 +176,7 @@ void drawSentence(const std::string& text, uint32_t color, int32_t baseline) {
 }  // namespace
 
 void TouchscreenBoardView::render(const DepartureBoard& board, time_t now,
-                                  std::optional<time_t> staleSince, Refresh /*refresh*/) {
+                                  std::optional<time_t> staleSince) {
   const bool old = staleSince.has_value();
   startScreen(board.stopName, now);
   int32_t top = kListTop;
@@ -199,12 +199,12 @@ void TouchscreenBoardView::renderStarting() {
   drawSentence("Connecting", kDim, kListTop + kRowBaseline);
 }
 
-void TouchscreenBoardView::renderLoading(time_t now, Refresh /*refresh*/) {
+void TouchscreenBoardView::renderLoading(time_t now) {
   startScreen("", now);
   drawSentence("Loading departures", kDim, kListTop + kRowBaseline);
 }
 
-void TouchscreenBoardView::renderNoConnection(time_t now, Refresh /*refresh*/) {
+void TouchscreenBoardView::renderNoConnection(time_t now) {
   startScreen("", now);
   drawSentence("No connection, still trying", kDim, kListTop + kRowBaseline);
 }

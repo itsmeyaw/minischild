@@ -29,15 +29,6 @@ static bool arrives(const std::future<T>& signal) {
   return signal.wait_for(kPatience) == std::future_status::ready;
 }
 
-void test_immediate_runner_runs_and_applies_at_once() {
-  ImmediateRunner runner;
-  int applied = 0;
-
-  runner.run([&applied] { return [&applied] { applied = 7; }; });
-
-  TEST_ASSERT_EQUAL(7, applied);
-}
-
 void test_job_runs_on_another_thread_and_its_result_is_applied_only_by_poll() {
   std::promise<std::thread::id> worker;
   std::thread::id appliedOn;
@@ -103,7 +94,6 @@ void test_destroying_the_runner_waits_for_the_running_job_and_drops_the_rest() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_immediate_runner_runs_and_applies_at_once);
   RUN_TEST(test_job_runs_on_another_thread_and_its_result_is_applied_only_by_poll);
   RUN_TEST(test_run_does_not_wait_and_jobs_run_one_after_another_in_order);
   RUN_TEST(test_destroying_the_runner_waits_for_the_running_job_and_drops_the_rest);
