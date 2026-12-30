@@ -41,6 +41,12 @@ The firmware is a PlatformIO project in `firmware/`; run every `pio` command bel
    pio test -e native
    ```
 
+The touchscreen view's tests draw each screen in memory and compare it with the images in `firmware/test/test_screen_*/reference/`. A failing test leaves what it drew in `firmware/.pio/`. To redraw the references after an intended change, delete them, run the command below, run the tests once more, and look at every image before committing it:
+
+```sh
+PLATFORMIO_BUILD_FLAGS=-DLV_TEST_SCREENSHOT_CREATE_REFERENCE_IMAGE=1 pio test -e native
+```
+
 ### Checks
 
 Turn on the commit hook once per clone. It needs `pipx` and Node.js, and stops a commit whose firmware fails the lint or the native tests:

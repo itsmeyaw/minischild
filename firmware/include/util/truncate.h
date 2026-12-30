@@ -17,5 +17,6 @@ inline std::string truncateToWidth(const std::string& text, int maxWidth,
     while (end > 0 && (static_cast<unsigned char>(cut[end]) & 0xC0) == 0x80);
     cut.resize(end);
   }
+  while (!cut.empty() && cut.back() == ' ') cut.pop_back();
   return cut + ellipsis;
 }

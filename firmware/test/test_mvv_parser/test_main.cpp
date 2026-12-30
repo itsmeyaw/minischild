@@ -38,6 +38,25 @@ void test_maps_route_headsign_platform_and_station() {
   TEST_ASSERT_EQUAL_STRING("U-Bahn Gleis 1", d.platformCode.c_str());
 }
 
+static std::string routeNamed(const std::string& number) {
+  const std::string json = R"({"departures":[{"line":{"number":")" + number +
+                           R"("},"departureDate":"20261019","departurePlanned":"23:33"}]})";
+  const DepartureBoard board = boardFrom(parseMvvDepartures(json, NOW));
+  TEST_ASSERT_EQUAL(1, board.departures.size());
+  return board.departures[0].routeShortName;
+}
+
+void test_schienenersatzverkehr_is_abbreviated_to_sev() {
+  TEST_ASSERT_EQUAL_STRING("SEV", routeNamed("Schienenersatzverkehr").c_str());
+  TEST_ASSERT_EQUAL_STRING("SEV S2", routeNamed("Schienenersatzverkehr S2").c_str());
+}
+
+void test_long_route_names_show_as_riders_know_them() {
+  TEST_ASSERT_EQUAL_STRING("LH-Bus", routeNamed("Lufthansa Express Bus").c_str());
+  TEST_ASSERT_EQUAL_STRING("RB64", routeNamed("Zugspitzbahn RB64").c_str());
+  TEST_ASSERT_EQUAL_STRING("SEV RB13", routeNamed("SEV RB13").c_str());
+}
+
 void test_on_time_departure_has_zero_delay() {
   DepartureBoard board = boardFrom(parseMvvDepartures(kMvvFixture, NOW));
   const Departure& d = board.departures[0];
@@ -123,6 +142,8 @@ void test_no_departures_gives_an_empty_board() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_maps_route_headsign_platform_and_station);
+  RUN_TEST(test_schienenersatzverkehr_is_abbreviated_to_sev);
+  RUN_TEST(test_long_route_names_show_as_riders_know_them);
   RUN_TEST(test_on_time_departure_has_zero_delay);
   RUN_TEST(test_delayed_departure_has_predicted_time_and_positive_delay);
   RUN_TEST(test_departure_after_midnight_uses_departure_date);

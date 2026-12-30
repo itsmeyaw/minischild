@@ -1,4 +1,5 @@
-# Builds everything under src/ except the view and provider folders, plus the picked ones.
+# Builds everything under src/ except the Mac-only simulator/ and the view and provider folders,
+# plus the picked view and provider.
 # The VIEW and PROVIDER environment variables override custom_view and custom_provider in
 # platformio.ini. Also defines FIRMWARE_VERSION from git describe.
 import os
@@ -47,6 +48,7 @@ env.Replace(
         "+<*>",
         "-<view/>",
         "-<provider/>",
+        "-<simulator/>",
         "+<view/%s/>" % selected["view"],
         "+<provider/%s/>" % selected["provider"],
     ]
