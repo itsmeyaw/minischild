@@ -185,11 +185,12 @@ void TouchscreenBoardView::show(std::function<void()> draw) {
 
 void TouchscreenBoardView::render(const DepartureBoard& board, time_t now,
                                   std::optional<time_t> staleSince) {
-  if (!board.stopName.empty()) stationName_ = board.stopName;
-  show([this, board = board, now, staleSince, shown = rows()] {
+  // MVV's Departures can use more than one name for a Station.
+  if (stationName_.empty()) stationName_ = board.stopName;
+  show([this, board = board, station = stationName_, now, staleSince, shown = rows()] {
     const Palette& colors = night_ ? kAtNight : kByDay;
     const bool old = staleSince.has_value();
-    startScreen(colors, board.stopName, now);
+    startScreen(colors, station, now);
     int32_t top = kListTop;
     for (size_t i = 0; i < board.departures.size() && i < shown; i++) {
       drawRow({colors, old}, board.departures[i], now, top);

@@ -16,9 +16,9 @@ class TouchscreenBoardView : public BoardView {
   void renderLoading(time_t now) override;
   void renderNoConnection(time_t now) override;
 
-  // The Station's name, as last shown or set; "" before either.
+  // The Station's name in the header: the one set, else the first a board brought; "" before both.
   const std::string& stationName() const { return stationName_; }
-  // For a newly chosen Station, until its first board names it.
+  // For another Station than shown before; "" takes the name from its next board.
   void setStationName(const std::string& name) { stationName_ = name; }
 
   // Shows the board in the night colours, or in those of the day. What shows is drawn again.

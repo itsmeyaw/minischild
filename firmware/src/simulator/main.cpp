@@ -58,7 +58,7 @@ class TitleBacklight : public Backlight {
 void run(const std::string& argument) {
   FileSettingsBackend file("simulator-settings.json");
   // With a Station given, an empty file counts as set up.
-  const Settings givenStation{{argument, {}, {}}, "Home", "mypassword", {}};
+  const Settings givenStation{{argument, {}, {}}, "Home", "mypassword", {}, ""};
   SettingsStore settings(file, argument.empty() ? Settings{} : givenStation);
   const Settings stored = settings.load();
   BoardSelection selection = stored.boardSelection;
@@ -83,6 +83,8 @@ void run(const std::string& argument) {
   BoardController controller(provider, view, clock, runner, selection.platforms);
   TitleBacklight backlight(window);
   SetupScreens setup({lookups, runner, wifi, settings, clock, backlight}, controller, view);
+  // The saved name is another Station's than the one given.
+  if (selection.stationId != stored.boardSelection.stationId) view.setStationName("");
   while (!closed) {
     runner.poll();
     if (!setup.isFirstStart()) {

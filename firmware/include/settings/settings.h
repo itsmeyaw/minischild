@@ -19,4 +19,5 @@ struct Settings {
   std::string wifiSsid;
   std::string wifiPassword;
   DisplaySettings display;
+  std::string stationName;  // as picked in the Station search; "" if none was saved
 };
