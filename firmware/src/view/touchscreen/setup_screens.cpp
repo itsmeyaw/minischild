@@ -54,6 +54,8 @@ class SetupScreens::Screens {
         100, this);
   }
 
+  bool isOpen() const { return !lv_obj_is_hidden(page_); }
+
  private:
   // The whole Departure Board as one touch area, and the button that a touch brings up.
   void createBoardTouch() {
@@ -75,7 +77,7 @@ class SetupScreens::Screens {
   void tick() {
     const uint32_t idle = lv_display_get_inactive_time(nullptr);
     if (idle > kButtonTime) lv_obj_set_hidden(header_, true);
-    if (idle > kSetupTime && !lv_obj_is_hidden(page_)) close();
+    if (idle > kSetupTime && isOpen()) close();
     if (station_) station_->tick();
   }
 
@@ -133,3 +135,5 @@ SetupScreens::SetupScreens(SetupLookups& lookups, JobRunner& runner, SettingsSto
     : screens_(std::make_unique<Screens>(lookups, runner, settings, controller, board)) {}
 
 SetupScreens::~SetupScreens() = default;
+
+bool SetupScreens::isOpen() const { return screens_->isOpen(); }

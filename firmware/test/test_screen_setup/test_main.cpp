@@ -500,6 +500,21 @@ void test_long_names_fit_the_settings_list_and_the_text_field() {
   assertImage("field_full");
 }
 
+static void assertOpen(bool expected) { TEST_ASSERT_EQUAL(expected, f->setup.isOpen()); }
+
+void test_tells_whether_a_setup_screen_is_open() {
+  assertOpen(false);
+  tapBoard();
+  assertOpen(false);
+  tapSettingsButton();
+  assertOpen(true);
+  tapStationSetting();
+  assertOpen(true);
+
+  MemoryScreen::wait(121 * 1000);
+  assertOpen(false);
+}
+
 int main() {
   // Munich time, spelt out in the rule so that macOS and Linux agree.
   setenv("TZ", kMunichTimeZone, 1);
@@ -525,5 +540,6 @@ int main() {
   RUN_TEST(test_a_failed_save_says_so_and_keeps_the_old_station);
   RUN_TEST(test_two_minutes_without_a_touch_return_to_the_board);
   RUN_TEST(test_long_names_fit_the_settings_list_and_the_text_field);
+  RUN_TEST(test_tells_whether_a_setup_screen_is_open);
   return UNITY_END();
 }

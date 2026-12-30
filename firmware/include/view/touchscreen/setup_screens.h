@@ -22,6 +22,9 @@ class SetupScreens {
   SetupScreens& operator=(SetupScreens&&) = delete;
   ~SetupScreens();
 
+  // Whether a setup screen is showing.
+  bool isOpen() const;
+
  private:
   class Screens;
   std::unique_ptr<Screens> screens_;

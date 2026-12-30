@@ -36,7 +36,7 @@ uint32_t milliseconds() { return millis(); }
 
 void setBacklight(int percent) { lcd.setBrightness(backlightPercent(percent) * 255 / 100); }
 
-BoardView& setupBoardView() {
+TouchscreenBoardView& setupBoardView() {
   if (!lcd.init()) Serial.println("Display init failed");
   lcd.setRotation(1);  // landscape
   lv_init();

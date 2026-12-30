@@ -25,7 +25,7 @@ The firmware is a PlatformIO project in `firmware/`; run every `pio` command bel
 
 1. Copy `firmware/include/config.example.h` to `firmware/include/config.h`, then fill in:
    - WiFi SSID and password
-   - the Station ID and, optionally, the Route Direction IDs and Platforms to show (leave a list empty to show everything of that kind)
+   - the Station ID and, optionally, the Route Direction IDs and Platforms to show (leave a list empty to show everything of that kind); a Station chosen on the Device replaces all three
 
 2. Flash the board:
 
@@ -100,6 +100,8 @@ emulator/ctl.py 127.0.0.1:5556 'part lcd state'                   # backlight in
 emulator/ctl.py 127.0.0.1:5556 'part touch input touch:319,0'     # the top left corner
 emulator/ctl.py 127.0.0.1:5556 'part touch input release'
 ```
+
+Tap the board, then Settings, then Station to choose another one. The choice is saved on the Device and then wins over `config.h`. The WiFi network always comes from `config.h`.
 
 Touch positions are the chip's own, 0 to 319 by 0 to 479 with the panel upright: screen `x, y` is `touch:319-y,x`.
 
@@ -228,13 +230,13 @@ Paths below are relative to `firmware/`.
 ### Add a display
 
 1. Implement `BoardView` (`include/view/board_view.h`) in `include/view/<name>/` and `src/view/<name>/`.
-2. In `src/view/<name>/setup.cpp`, define `BoardView& setupBoardView()` (`include/setup.h`): initialise the hardware and return the view. The touchscreen view also draws on the Mac, so its `setupBoardView()` is in `src/device/display.cpp`.
+2. In `src/view/<name>/setup.cpp`, define `TouchscreenBoardView& setupBoardView()` (`include/setup.h`): initialise the hardware and return the view. The setup screens go with the touchscreen view, so another display needs that type changed. The touchscreen view also draws on the Mac, so its `setupBoardView()` is in `src/device/display.cpp`.
 3. Put any pins or settings the view needs in `config.example.h`.
 4. Build with `VIEW=<name> pio run -e fnk0104s`.
 
 ### Add a data provider
 
-Same pattern: implement `DepartureProvider` (`include/provider/departure_provider.h`) in `include/provider/<name>/` and `src/provider/<name>/`, define `DepartureProvider& setupDepartureProvider(const BoardSelection&)` in `src/provider/<name>/setup.cpp`, taking the Station and Route Directions from the Board Selection rather than `config.h`, and build with `PROVIDER=<name> pio run -e fnk0104s`. Map the source into the GTFS Realtime-shaped model (`docs/adr/0002-gtfs-realtime-shaped-model.md`) so every view can render it.
+Same pattern: implement `DepartureProvider` (`include/provider/departure_provider.h`) in `include/provider/<name>/` and `src/provider/<name>/`, define `DepartureProvider& setupDepartureProvider(const BoardSelection&)` in `src/provider/<name>/setup.cpp`, taking the Station and Route Directions from the Board Selection rather than `config.h`, and `SetupLookups& setupLookups()` for the setup screens, and build with `PROVIDER=<name> pio run -e fnk0104s`. Map the source into the GTFS Realtime-shaped model (`docs/adr/0002-gtfs-realtime-shaped-model.md`) so every view can render it.
 
 A build that defines no setup function for the picked folder fails to link with `undefined reference to setupBoardView()` (or `setupDepartureProvider()`).
 
