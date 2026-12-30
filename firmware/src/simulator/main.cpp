@@ -56,13 +56,16 @@ void run(const std::optional<std::string>& argument) {
   SystemClock clock;
   ThreadRunner runner;  // after what its jobs use, so that it is destroyed before them
   BoardController controller(provider, view, clock, runner, selection.platforms);
-  const SetupScreens setup(lookups, runner, settings, controller, view);
+  SetupScreens setup(lookups, runner, settings, controller, view);
   while (!closed) {
     runner.poll();
     if (const std::optional<FetchError> error = controller.tick()) {
       std::fprintf(stderr, "%s\n", error->message.c_str());
     }
     lv_timer_handler();
+    if (const std::optional<FetchError> error = setup.takeError()) {
+      std::fprintf(stderr, "Station search: %s\n", error->message.c_str());
+    }
     SDL_Delay(5);
   }
   // The window goes first; the runner then waits for a request that is giving up.

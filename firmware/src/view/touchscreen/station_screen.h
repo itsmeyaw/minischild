@@ -19,6 +19,8 @@ class StationScreen {
     std::function<void()> back;
     // Saves the Station and leaves the screen; false if it could not be saved.
     std::function<bool(const Station&)> pick;
+    // A search failed, wanted or not. Called even after the screen was left.
+    std::function<void(const FetchError&)> failed;
   };
 
   // Draws onto page, which the caller empties when the screen is left.

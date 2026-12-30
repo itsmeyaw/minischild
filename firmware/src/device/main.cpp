@@ -17,6 +17,7 @@
 #include "setup.h"
 #include "update_key.h"
 #include "util/thread_runner.h"
+#include "view/touchscreen/setup_screens.h"
 #include "view/touchscreen/touchscreen_board_view.h"
 
 namespace {
@@ -26,14 +27,16 @@ SystemClock systemClock;
 NvsSettingsBackend settingsBackend;
 std::optional<ThreadRunner> runner;  // made in setup(), its thread needs the scheduler
 std::optional<BoardController> controller;
+std::optional<SetupScreens> setupScreens;
 ConnectionWatchdog watchdog;
 bool timeRequested = false;
 std::optional<unsigned long> memoryLoggedAt;
 
 // Asks for the time once there is a network.
 void connect() {
-  // A restart would lose the Departures on screen, which stay useful without WiFi.
-  keepWifi(watchdog, !controller->hasBoard());
+  // A restart would lose the Departures on screen, which stay useful without WiFi, or what the
+  // owner is doing on a setup screen.
+  keepWifi(watchdog, !controller->hasBoard() && !setupScreens->isOpen());
   // Asked for only now: asked without a network, the next try can be minutes away.
   if (!timeRequested && WiFi.status() == WL_CONNECTED) {
     configTzTime(kMunichTimeZone, "pool.ntp.org", "time.nist.gov");
@@ -59,18 +62,20 @@ void setup() {
   // The clock keeps the time over a restart, the time zone does not.
   setenv("TZ", kMunichTimeZone, 1);
   tzset();
-  SettingsStore settingsStore(
+  static SettingsStore settingsStore(
       settingsBackend,
       Settings{{STATION_ID, ROUTE_DIRECTION_IDS, PLATFORMS}, WIFI_SSID, WIFI_PASSWORD});
   const Settings settings = settingsStore.load();
-  BoardView& view = setupBoardView();
+  TouchscreenBoardView& view = setupBoardView();
   TouchscreenBoardView::renderStarting();
   lv_timer_handler();
   WiFi.mode(WIFI_STA);
-  WiFi.begin(settings.wifiSsid.c_str(), settings.wifiPassword.c_str());
+  // Not the stored network: nothing on the Device changes it yet, so config.h must stay in charge.
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   runner.emplace();
   controller.emplace(setupDepartureProvider(settings.boardSelection), view, systemClock, *runner,
                      settings.boardSelection.platforms);
+  setupScreens.emplace(setupLookups(), *runner, settingsStore, *controller, view);
 }
 
 void loop() {
@@ -82,6 +87,9 @@ void loop() {
     }
   }
   lv_timer_handler();
+  if (const std::optional<FetchError> error = setupScreens->takeError()) {
+    Serial.printf("Station search: %s\n", error->message.c_str());
+  }
   logMemoryEveryMinute();
   delay(5);
 }
