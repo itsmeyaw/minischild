@@ -41,6 +41,19 @@ void addNetworks(FakeWifi& wifi) {
   wifi.passwords = {{"Home", "mypassword"}, {"Neighbour", "not-yours"}};
 }
 
+// The window cannot dim, so it says how bright the screen would be.
+class TitleBacklight : public Backlight {
+ public:
+  explicit TitleBacklight(lv_display_t* window) : window_(window) {}
+  void set(int percent) override {
+    lv_sdl_window_set_title(window_,
+                            ("Minischild, backlight " + std::to_string(percent) + "%").c_str());
+  }
+
+ private:
+  lv_display_t* window_;
+};
+
 // argument is the Station for this run only; "" shows the saved one, or starts the first setup.
 void run(const std::string& argument) {
   FileSettingsBackend file("simulator-settings.json");
@@ -54,7 +67,6 @@ void run(const std::string& argument) {
   lv_init();
   lv_display_t* window = lv_sdl_window_create(480, 320);
   lv_sdl_window_set_zoom(window, 2.0F);
-  lv_sdl_window_set_title(window, "Minischild");
   lv_sdl_mouse_create();
   bool closed = false;
   SDL_SetEventFilter(catchClose, &closed);
@@ -69,7 +81,8 @@ void run(const std::string& argument) {
   wifi.use(stored.wifiSsid, stored.wifiPassword);
   ThreadRunner runner;  // after what its jobs use, so that it is destroyed before them
   BoardController controller(provider, view, clock, runner, selection.platforms);
-  SetupScreens setup({lookups, runner, wifi, settings}, controller, view);
+  TitleBacklight backlight(window);
+  SetupScreens setup({lookups, runner, wifi, settings, clock, backlight}, controller, view);
   while (!closed) {
     runner.poll();
     if (!setup.isFirstStart()) {

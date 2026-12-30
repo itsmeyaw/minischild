@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "night_shift.h"
 #include "platforms_screen.h"
 #include "route_directions_screen.h"
 #include "station_screen.h"
@@ -41,7 +42,10 @@ std::string chosenOf(const std::vector<std::string>& list) {
 class SetupScreens::Screens {
  public:
   Screens(const SetupServices& services, BoardController& controller, TouchscreenBoardView& board)
-      : services_(services), controller_(controller), board_(board) {
+      : services_(services),
+        controller_(controller),
+        board_(board),
+        night_(services.clock, services.backlight, board) {
     createBoardTouch();
     page_ = box(lv_layer_top(), areaOf(0, 0, kWidth, kHeight));
     fill(page_, kGround);
@@ -51,6 +55,7 @@ class SetupScreens::Screens {
         [](lv_timer_t* timer) { static_cast<Screens*>(lv_timer_get_user_data(timer))->tick(); },
         100, this);
     startSetup();
+    updateNight();  // at once: a restart at night must not light up the room
   }
 
   bool isOpen() const { return !lv_obj_is_hidden(page_); }
@@ -61,8 +66,18 @@ class SetupScreens::Screens {
  private:
   // The whole Departure Board as one touch area, and the button that a touch brings up.
   void createBoardTouch() {
-    lv_obj_t* board = tappable(lv_layer_top(), areaOf(0, 0, kWidth, kHeight),
-                               [this] { lv_obj_set_hidden(header_, false); });
+    lv_obj_t* board = tappable(lv_layer_top(), areaOf(0, 0, kWidth, kHeight), [this] {
+      if (!wakingTouch_) lv_obj_set_hidden(header_, false);
+    });
+    // At night this area is all there is to touch, and the first touch only brightens.
+    lv_obj_add_event_cb(
+        board,
+        [](lv_event_t* event) {
+          auto* screens = static_cast<Screens*>(lv_event_get_user_data(event));
+          screens->wakingTouch_ = screens->night_.isNightLook();
+          screens->updateNight();
+        },
+        LV_EVENT_PRESSED, this);
     lv_obj_set_style_bg_opa(board, LV_OPA_TRANSP, LV_STATE_PRESSED);
     header_ = box(lv_layer_top(), areaOf(0, 0, kWidth, 44));
     fill(header_, kGround);
@@ -75,6 +90,7 @@ class SetupScreens::Screens {
   void startSetup() {
     Settings stored = services_.settings.load();
     wipe(stored.wifiPassword);
+    display_ = stored.display;
     hasNetwork_ = !stored.wifiSsid.empty();
     firstStart_ = stored.boardSelection.stationId.empty();
     if (!firstStart_) return;
@@ -85,12 +101,15 @@ class SetupScreens::Screens {
     }
   }
 
+  void updateNight() { night_.update(display_, isOpen()); }
+
   void tick() {
     const uint32_t idle = lv_display_get_inactive_time(nullptr);
     if (idle > kButtonTime) lv_obj_set_hidden(header_, true);
     if (idle > kSetupTime && isOpen() && !firstStart_) close();
     if (station_) station_->tick();
     if (wifi_) wifi_->tick();
+    updateNight();
   }
 
   void emptyPage() {
@@ -239,6 +258,9 @@ class SetupScreens::Screens {
   std::unique_ptr<RouteDirectionsScreen> routes_;
   std::unique_ptr<PlatformsScreen> platforms_;
   std::unique_ptr<WifiScreen> wifi_;
+  NightShift night_;
+  DisplaySettings display_;   // as saved
+  bool wakingTouch_ = false;  // the touch on the board began at night
   bool firstStart_ = false;
   bool hasNetwork_ = false;  // one is saved
   std::optional<FetchError> error_;

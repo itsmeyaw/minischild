@@ -11,3 +11,14 @@ struct NightHours {
   int start = 22 * 60;
   int end = 7 * 60;
 };
+
+// Whether now is within the hours, as the clock on the wall has it. Not while the time is unknown.
+inline bool isNight(const NightHours& hours, time_t now) {
+  if (!hours.on || !clockIsSet(now)) return false;
+  std::tm local{};
+  localtime_r(&now, &local);
+  const int minute = local.tm_hour * 60 + local.tm_min;
+  const bool afterStart = minute >= hours.start;
+  const bool beforeEnd = minute < hours.end;
+  return hours.start < hours.end ? afterStart && beforeEnd : afterStart || beforeEnd;
+}

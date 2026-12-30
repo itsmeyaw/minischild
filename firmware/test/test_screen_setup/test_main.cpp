@@ -125,6 +125,11 @@ static Settings storedSettings() {
   return {{"de:09162:2", {"ddb:920S1: :H"}, {"1"}}, "home", "secret123", {}};
 }
 
+class FakeBacklight : public Backlight {
+ public:
+  void set(int /*percent*/) override {}
+};
+
 // Everything one test uses, made anew for each.
 struct Fixture {
   explicit Fixture(const Settings& defaults) : settings{backend, defaults} {
@@ -142,12 +147,13 @@ struct Fixture {
   FakeBackend backend;
   FakeRunner runner;
   FakeWifi wifi;
+  FakeBacklight backlight;
   SettingsStore settings;
   TouchscreenBoardView view;
   BoardController controller{provider, view, clock, runner,
                              storedSettings().boardSelection.platforms};
   std::unique_ptr<SetupScreens> setup = std::make_unique<SetupScreens>(
-      SetupServices{lookups, runner, wifi, settings}, controller, view);
+      SetupServices{lookups, runner, wifi, settings, clock, backlight}, controller, view);
 };
 
 static std::unique_ptr<Fixture> f;

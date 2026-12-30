@@ -59,7 +59,6 @@ TouchscreenBoardView& setupBoardView() {
                               xPortGetCoreID()) != pdPASS) {
     Serial.println("Touch init failed");
   }
-  setBacklight(kDayBacklight);
   static TouchscreenBoardView view;
   return view;
 }
