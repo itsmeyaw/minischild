@@ -1,5 +1,6 @@
 .pio/
 __pycache__/
+# No longer used, but older checkouts still have it with a WiFi password in it: never commit it.
 firmware/include/config.h
 firmware/simulator-settings.json*
 .worktrees/

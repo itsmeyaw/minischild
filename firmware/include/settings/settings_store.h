@@ -18,7 +18,7 @@ class SettingsBackend {
   virtual bool write(const std::string& document) = 0;
 };
 
-// Settings as the Device uses them: stored settings over config.h defaults.
+// The stored settings, or the defaults while nothing is stored.
 class SettingsStore {
  public:
   SettingsStore(SettingsBackend& backend, Settings defaults)

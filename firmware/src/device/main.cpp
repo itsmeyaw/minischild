@@ -10,7 +10,6 @@
 #include "board/board_controller.h"
 #include "board/clock.h"
 #include "board/connection_watchdog.h"
-#include "config.h"
 #include "device/arduino_wifi.h"
 #include "device/keep_wifi.h"
 #include "settings/nvs_settings_backend.h"
@@ -18,6 +17,7 @@
 #include "setup.h"
 #include "update_key.h"
 #include "util/thread_runner.h"
+#include "util/wipe.h"
 #include "view/touchscreen/setup_screens.h"
 #include "view/touchscreen/touchscreen_board_view.h"
 
@@ -65,15 +65,15 @@ void setup() {
   // The clock keeps the time over a restart, the time zone does not.
   setenv("TZ", kMunichTimeZone, 1);
   tzset();
-  static SettingsStore settingsStore(
-      settingsBackend,
-      Settings{{STATION_ID, ROUTE_DIRECTION_IDS, PLATFORMS}, WIFI_SSID, WIFI_PASSWORD});
-  const Settings settings = settingsStore.load();
+  // With nothing stored there is no default: the owner chooses everything on the screen.
+  static SettingsStore settingsStore(settingsBackend, Settings{});
+  Settings settings = settingsStore.load();
   TouchscreenBoardView& view = setupBoardView();
   TouchscreenBoardView::renderStarting();
   lv_timer_handler();
   wifi.emplace();
   wifi->use(settings.wifiSsid, settings.wifiPassword);
+  wipe(settings.wifiPassword);
   runner.emplace();
   controller.emplace(setupDepartureProvider(settings.boardSelection), view, systemClock, *runner,
                      settings.boardSelection.platforms);
@@ -84,7 +84,7 @@ void setup() {
 void loop() {
   connect();
   runner->poll();
-  if (clockIsSet(systemClock.now())) {
+  if (clockIsSet(systemClock.now()) && !setupScreens->isFirstStart()) {
     if (const std::optional<FetchError> error = controller->tick()) {
       Serial.println(error->message.c_str());
     }
