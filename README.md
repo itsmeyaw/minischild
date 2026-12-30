@@ -142,7 +142,7 @@ If the board is not found, hold its BOOT button while you press RESET, then run 
 
 ## Releases
 
-Pushing a tag `vX.Y.Z` makes GitHub Actions run the checks, build the firmware, sign it and publish a Release ([ADR 0012](docs/adr/0012-signed-updates-from-github-releases.md)). Each file has a stable address, `https://github.com/itsmeyaw/minischild/releases/latest/download/<name>`:
+Running the Release workflow makes GitHub Actions run the checks, build the firmware, sign it and publish a Release ([ADR 0012](docs/adr/0012-signed-updates-from-github-releases.md)). Each file has a stable address, `https://github.com/itsmeyaw/minischild/releases/latest/download/<name>`:
 
 | File | What it is |
 |---|---|
@@ -172,14 +172,14 @@ The private key decides what every Device installs. **Never** commit it, paste i
    openssl ec -in <the backup> -pubout | diff - ~/minischild-keys/update-signing-public.pem && echo "backup matches"
    ```
 
-3. Create the GitHub environment `release`, which only tags `v*` can use and whose runs wait for your approval:
+3. Create the GitHub environment `release`, which only `main` can use and whose runs wait for your approval, so that no other code ever sees the key:
 
    ```sh
    gh api -X PUT repos/itsmeyaw/minischild/environments/release --input - <<EOF
    {"reviewers": [{"type": "User", "id": $(gh api user --jq .id)}],
     "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
    EOF
-   gh api -X POST repos/itsmeyaw/minischild/environments/release/deployment-branch-policies -f name='v*' -f type=tag
+   gh api -X POST repos/itsmeyaw/minischild/environments/release/deployment-branch-policies -f name=main -f type=branch
    ```
 
 4. Store the private key as that environment's secret. `gh` reads it from the file:
@@ -188,14 +188,14 @@ The private key decides what every Device installs. **Never** commit it, paste i
    gh secret set UPDATE_SIGNING_KEY --env release --repo itsmeyaw/minischild < ~/minischild-keys/update-signing-key.pem
    ```
 
-5. Let only admins create, change or delete `v*` tags (`5` is GitHub's repository admin role):
+5. Let only admins change or delete `v*` tags (`5` is GitHub's repository admin role). Creating them stays allowed, because publishing a Release makes its tag with the run's own token, which is no admin:
 
    ```sh
    gh api -X POST repos/itsmeyaw/minischild/rulesets --input - <<EOF
    {"name": "Release tags", "target": "tag", "enforcement": "active",
     "bypass_actors": [{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}],
     "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
-    "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}]}
+    "rules": [{"type": "update"}, {"type": "deletion"}]}
    EOF
    ```
 
@@ -207,16 +207,15 @@ The private key decides what every Device installs. **Never** commit it, paste i
 
 ### Publish a version
 
-On an up-to-date `main`, tag with a version higher than the latest Release and push the tag:
+On the repository's Actions page, choose **Release**, then **Run workflow** on `main`. Or from a terminal:
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+gh workflow run release.yml
 ```
 
-Before you approve the run on the repository's Actions page, check that its commit is the one on `main` that you meant: open the commit the run names and compare it with `git log origin/main`. The workflow refuses a tag whose commit is not on `main`, but a tagged commit could change that check, so your approval is what protects the key from code that isn't on `main`.
+The run works out the version from the commits since the latest `vX.Y.Z` tag: a breaking change (`feat!:` or a `BREAKING CHANGE:` footer) raises the first number, `feat` the second, anything else the third. The first version is `v1.0.0`. Read the run's summary, which names the version, the commit and its changes, then approve **Publish vX.Y.Z**. Your approval puts what is on `main` on every Device. Publishing the Release makes the tag.
 
-If a run fails, fix the cause; re-running the same tag replaces a half-uploaded draft but never a published Release.
+If a run fails for a passing reason, re-run its failed jobs; after a fix on `main`, start a new run. A half-uploaded draft is replaced, a published Release never. Publishing also fails if a file in `.github/workflows/` changed on `main` after the run started, because GitHub does not let the run's token release the older commit: start a new run.
 
 A firmware reports the tag as its version. Any other build reports something like `v1.0.0-2-g1a2b3c4` or `v1.0.0-dirty`.
 
