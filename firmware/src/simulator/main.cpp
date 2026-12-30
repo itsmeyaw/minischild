@@ -1,4 +1,5 @@
-// The Departure Board in a window on the Mac, with live MVV Departures of one Station.
+// The Device's screens in a window on the Mac, with live MVV Departures and Station search. The
+// mouse is the finger.
 #include <SDL.h>
 #include <curl/curl.h>
 #include <lvgl.h>
@@ -13,9 +14,13 @@
 #include "board/board_controller.h"
 #include "board/clock.h"
 #include "provider/mvv/departure_provider.h"
+#include "provider/mvv/setup_lookups.h"
+#include "settings/settings_store.h"
 #include "simulator/curl_http_get.h"
+#include "simulator/file_settings_backend.h"
 #include "simulator/station_argument.h"
 #include "util/thread_runner.h"
+#include "view/touchscreen/setup_screens.h"
 #include "view/touchscreen/touchscreen_board_view.h"
 
 namespace {
@@ -27,20 +32,31 @@ int catchClose(void* closed, SDL_Event* event) {
   return close ? 0 : 1;
 }
 
-void run(const std::string& stationId) {
+// argument is the Station for this run only; without it, the saved one is shown.
+void run(const std::optional<std::string>& argument) {
+  FileSettingsBackend file("simulator-settings.json");
+  // A stored document needs a WiFi network, which the Mac has no use for.
+  SettingsStore settings(file,
+                         Settings{{stationArgument({}).value_or(""), {}, {}}, "simulator", ""});
+  BoardSelection selection = settings.load().boardSelection;
+  if (argument) selection = {*argument, {}, {}};
+
   lv_init();
   lv_display_t* window = lv_sdl_window_create(480, 320);
   lv_sdl_window_set_zoom(window, 2.0F);
   lv_sdl_window_set_title(window, "Minischild");
+  lv_sdl_mouse_create();
   bool closed = false;
   SDL_SetEventFilter(catchClose, &closed);
 
   CurlHttpGet http;
-  MvvDepartureProvider provider(http, stationId, {});
+  MvvDepartureProvider provider(http, selection.stationId, selection.routeDirectionIds);
+  MvvSetupLookups lookups(http);
   TouchscreenBoardView view;
   SystemClock clock;
   ThreadRunner runner;  // after what its jobs use, so that it is destroyed before them
-  BoardController controller(provider, view, clock, runner, {});
+  BoardController controller(provider, view, clock, runner, selection.platforms);
+  const SetupScreens setup(lookups, runner, settings, controller, view);
   while (!closed) {
     runner.poll();
     if (const std::optional<FetchError> error = controller.tick()) {
@@ -63,14 +79,14 @@ int main(int argc, char** argv) {
     if (!stationId) {
       std::fputs(
           "Usage: pio run -e simulator -t exec [-a <Station ID>]\n"
-          "Without -a it shows de:09162:2, Marienplatz.\n",
+          "Without -a it shows the Station last chosen, or de:09162:2, Marienplatz.\n",
           stderr);
       return 2;
     }
     setenv("TZ", kMunichTimeZone, 1);
     tzset();
     curl_global_init(CURL_GLOBAL_DEFAULT);
-    run(*stationId);
+    run(argc > 1 ? stationId : std::nullopt);
     curl_global_cleanup();
   } catch (...) {
     std::fputs("The simulator stopped on an unexpected error.\n", stderr);

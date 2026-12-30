@@ -53,13 +53,15 @@ No board needed. Install SDL2 (`brew install sdl2`; macOS already has libcurl), 
 pio run -e simulator -t exec
 ```
 
-A window shows the 480x320 Departure Board at double size with live MVV Departures of Marienplatz, in Munich time. To show another Station, give its ID:
+A window shows the 480x320 Departure Board at double size with live MVV Departures, in Munich time. The mouse is the finger: click the board, then Settings, then Station, and type a few letters of a Station's name to choose it.
+
+The choice is kept in `firmware/simulator-settings.json` and shown again at the next start; before the first choice it is Marienplatz. To show another Station for one run without saving it, give its ID:
 
 ```sh
 pio run -e simulator -t exec -a de:09162:6
 ```
 
-The simulator uses the same MVV provider and board logic as the Device, but requests with libcurl, which honours `https_proxy`.
+The simulator uses the same screens, MVV provider and board logic as the Device, but requests with libcurl, which honours `https_proxy`.
 
 ### Run the Device in the emulator
 
