@@ -12,6 +12,8 @@ constexpr bool kPanelInverted = true;
 class LgfxFnk0104s : public lgfx::LGFX_Device {
  public:
   LgfxFnk0104s() {
+    // Dark until a level is set: the library's own half would light up a bedroom at night.
+    _brightness = 0;
     setUpBus();
     setUpPanel();
     setUpBacklight();

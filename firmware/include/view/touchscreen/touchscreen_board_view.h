@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 
 #include "view/board_view.h"
@@ -10,7 +11,7 @@ class TouchscreenBoardView : public BoardView {
  public:
   size_t rows() const override { return 6; }
   // What shows until the clock is set: no time, as it would be wrong.
-  static void renderStarting();
+  void renderStarting();
   void render(const DepartureBoard& board, time_t now, std::optional<time_t> staleSince) override;
   void renderLoading(time_t now) override;
   void renderNoConnection(time_t now) override;
@@ -20,6 +21,14 @@ class TouchscreenBoardView : public BoardView {
   // For a newly chosen Station, until its first board names it.
   void setStationName(const std::string& name) { stationName_ = name; }
 
+  // Shows the board in the night colours, or in those of the day. What shows is drawn again.
+  void setNight(bool night);
+
  private:
+  // Keeps how to draw what now shows, for a change of colours, and draws it.
+  void show(std::function<void()> draw);
+
   std::string stationName_;
+  std::function<void()> draw_;
+  bool night_ = false;
 };

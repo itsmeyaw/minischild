@@ -11,6 +11,7 @@
 #include "board/clock.h"
 #include "board/connection_watchdog.h"
 #include "device/arduino_wifi.h"
+#include "device/backlight.h"
 #include "device/keep_wifi.h"
 #include "settings/nvs_settings_backend.h"
 #include "settings/settings_store.h"
@@ -24,7 +25,13 @@
 namespace {
 constexpr unsigned long kLogMemoryEvery = 60UL * 1000;
 
+class PanelBacklight : public Backlight {
+ public:
+  void set(int percent) override { setBacklight(percent); }
+};
+
 SystemClock systemClock;
+PanelBacklight backlight;
 NvsSettingsBackend settingsBackend;
 std::optional<ThreadRunner> runner;  // made in setup(), its thread needs the scheduler
 std::optional<ArduinoWifi> wifi;     // made in setup(), the WiFi needs it too
@@ -72,16 +79,18 @@ void setup() {
   static SettingsStore settingsStore(settingsBackend, Settings{});
   Settings settings = settingsStore.load();
   TouchscreenBoardView& view = setupBoardView();
-  TouchscreenBoardView::renderStarting();
-  lv_timer_handler();
   wifi.emplace();
   wifi->use(settings.wifiSsid, settings.wifiPassword);
   wipe(settings.wifiPassword);
   runner.emplace();
   controller.emplace(setupDepartureProvider(settings.boardSelection), view, systemClock, *runner,
                      settings.boardSelection.platforms);
-  setupScreens.emplace(SetupServices{setupLookups(), *runner, *wifi, settingsStore}, *controller,
-                       view);
+  setupScreens.emplace(
+      SetupServices{setupLookups(), *runner, *wifi, settingsStore, systemClock, backlight},
+      *controller, view);
+  // Drawn only now that the brightness and the colours are those of the time of day.
+  view.renderStarting();
+  lv_timer_handler();
 }
 
 void loop() {

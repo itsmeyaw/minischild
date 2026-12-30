@@ -31,7 +31,7 @@ Nothing personal is compiled into the firmware.
    pio run -e fnk0104s -t upload
    ```
 
-2. On the Device's screen, pick your WiFi, type its password, and pick your Station. The Departure Board follows. Both can be changed later: tap the board, then Settings. There you can also choose which Route Directions and Platforms to show; with none chosen, the board shows all.
+2. On the Device's screen, pick your WiFi, type its password, and pick your Station. The Departure Board follows. Both can be changed later: tap the board, then Settings. There you can also choose which Route Directions and Platforms to show; with none chosen, the board shows all. At night the screen dims; a touch brightens it for 30 seconds.
 
 3. Run the native tests:
 
@@ -53,7 +53,7 @@ No board needed. Install SDL2 (`brew install sdl2`; macOS already has libcurl), 
 pio run -e simulator -t exec
 ```
 
-A window shows the Device's 480x320 screen at double size, with live MVV Departures in Munich time. The mouse is the finger. The first start asks for WiFi, then for a Station: the networks are made up, `Home` has the password `mypassword` and `Cafe` is open. Later, click the board, then Settings.
+A window shows the Device's 480x320 screen at double size, with live MVV Departures in Munich time. The mouse is the finger. The window cannot dim, so its title says how bright the screen would be. The first start asks for WiFi, then for a Station: the networks are made up, `Home` has the password `mypassword` and `Cafe` is open. Later, click the board, then Settings.
 
 What you choose is kept in `firmware/simulator-settings.json` for the next start; delete it to see the first start again. To show a Station for one run without saving it, and without the first start, give its ID:
 

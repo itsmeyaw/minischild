@@ -228,7 +228,7 @@ void test_no_connection_says_the_device_keeps_trying() {
 
 // Before the clock is set there is no time to show.
 void test_starting_says_it_is_connecting_and_shows_no_time() {
-  TouchscreenBoardView::renderStarting();
+  f->view.renderStarting();
 
   assertTexts({"Connecting"});
   assertImage("starting");
