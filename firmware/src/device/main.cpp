@@ -31,7 +31,8 @@ std::optional<unsigned long> memoryLoggedAt;
 
 // Asks for the time once there is a network.
 void connect() {
-  keepWifi(watchdog);
+  // A restart would lose the Departures on screen, which stay useful without WiFi.
+  keepWifi(watchdog, !controller->hasBoard());
   // Asked for only now: asked without a network, the next try can be minutes away.
   if (!timeRequested && WiFi.status() == WL_CONNECTED) {
     configTzTime(kMunichTimeZone, "pool.ntp.org", "time.nist.gov");

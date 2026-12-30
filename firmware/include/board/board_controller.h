@@ -41,6 +41,9 @@ class BoardController {
     return std::exchange(error_, std::nullopt);
   }
 
+  // Whether there are Departures to lose; false again once they have left.
+  bool hasBoard() const { return lastGood_.has_value(); }
+
   // Shows the new Board Selection from the next tick on, fetching it even within the same minute.
   // Call from loop(), like tick().
   void select(const BoardSelection& selection) {

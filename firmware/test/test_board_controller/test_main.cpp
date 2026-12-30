@@ -163,6 +163,35 @@ void test_refresh_lands_on_the_next_full_minute_not_sixty_seconds_later() {
   TEST_ASSERT_EQUAL(2, provider.fetches);
 }
 
+void test_has_no_board_until_a_fetch_succeeds() {
+  provider.result = FetchError{"boom"};
+  BoardController controller(provider, view, clock_, immediately, {});
+  TEST_ASSERT_FALSE(controller.hasBoard());
+
+  controller.tick();
+  TEST_ASSERT_FALSE(controller.hasBoard());
+
+  clock_.current = NOON + 60;
+  provider.result = boardWith({scheduledAt("S1", NOON + 5 * 60)});
+  controller.tick();
+  TEST_ASSERT_TRUE(controller.hasBoard());
+}
+
+void test_has_a_board_while_old_departures_remain_and_none_once_they_have_left() {
+  provider.result = boardWith({scheduledAt("S1", NOON + 30 * 60)});
+  BoardController controller(provider, view, clock_, immediately, {});
+  controller.tick();
+  provider.result = FetchError{"boom"};
+
+  clock_.current = NOON + 20 * 60;
+  controller.tick();
+  TEST_ASSERT_TRUE(controller.hasBoard());
+
+  clock_.current = NOON + 31 * 60;
+  controller.tick();
+  TEST_ASSERT_FALSE(controller.hasBoard());
+}
+
 void test_failed_fetch_within_three_minutes_renders_last_good_board_unmarked() {
   provider.result = boardWith({scheduledAt("S1", NOON + 5 * 60)});
   BoardController controller(provider, view, clock_, immediately, {});
@@ -650,6 +679,8 @@ int main() {
   RUN_TEST(test_tick_within_the_same_minute_neither_fetches_nor_renders);
   RUN_TEST(test_tick_in_the_next_minute_fetches_and_renders);
   RUN_TEST(test_refresh_lands_on_the_next_full_minute_not_sixty_seconds_later);
+  RUN_TEST(test_has_no_board_until_a_fetch_succeeds);
+  RUN_TEST(test_has_a_board_while_old_departures_remain_and_none_once_they_have_left);
   RUN_TEST(test_failed_fetch_within_three_minutes_renders_last_good_board_unmarked);
   RUN_TEST(test_failed_fetch_exactly_three_minutes_after_last_good_is_still_unmarked);
   RUN_TEST(test_failed_fetch_after_three_minutes_marks_board_stale_since_last_good_fetch);
