@@ -22,11 +22,11 @@ class FakeBackend : public SettingsBackend {
 };
 
 static Settings defaultSettings() {
-  return Settings{{"de:09162:2", {"ddb:920S1: :H:j26"}, {}}, "home", "default secret"};
+  return Settings{{"de:09162:2", {"ddb:920S1: :H:j26"}, {}}, "home", "default secret", {}};
 }
 
 static Settings storedSettings() {
-  return Settings{{"de:09162:6", {"ddb:920S9: :H:j26"}, {"9"}}, "old", "stored secret"};
+  return Settings{{"de:09162:6", {"ddb:920S9: :H:j26"}, {"9"}}, "old", "stored secret", {}};
 }
 
 void setUp() {}
@@ -97,7 +97,7 @@ void test_settings_that_would_not_load_are_not_saved() {
   TEST_ASSERT_TRUE(store.save(storedSettings()));
 
   TEST_ASSERT_FALSE(store.save(manyRouteDirections(200)));
-  TEST_ASSERT_FALSE(store.save({storedSettings().boardSelection, "", ""}));
+  TEST_ASSERT_FALSE(store.save({storedSettings().boardSelection, "", "", {}}));
 
   TEST_ASSERT_EQUAL(1, backend.writes.size());
   TEST_ASSERT_EQUAL_STRING("de:09162:6", store.load().boardSelection.stationId.c_str());

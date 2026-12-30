@@ -24,6 +24,11 @@ static void assertRejected(const std::string& json) {
   TEST_ASSERT_TRUE_MESSAGE(std::holds_alternative<SettingsError>(result), json.c_str());
 }
 
+static std::string withDisplay(const std::string& values) {
+  return R"({"stationId": "de:09162:2", "routeDirectionIds": [], "platforms": [], "wifiSsid": "home")" +
+         (values.empty() ? "" : ", " + values) + "}";
+}
+
 void setUp() {}
 void tearDown() {}
 
@@ -49,7 +54,7 @@ void test_without_a_password_the_network_is_open() {
 
 // Between the WiFi and the Station of a first start.
 void test_wifi_without_a_station_is_kept() {
-  const Settings decoded = decodeOrFail(encodeSettings({{}, "home", "correct horse"}));
+  const Settings decoded = decodeOrFail(encodeSettings({{}, "home", "correct horse", {}}));
   TEST_ASSERT_EQUAL_STRING("", decoded.boardSelection.stationId.c_str());
   TEST_ASSERT_EQUAL_STRING("home", decoded.wifiSsid.c_str());
   TEST_ASSERT_EQUAL_STRING("correct horse", decoded.wifiPassword.c_str());
@@ -61,7 +66,7 @@ void test_any_network_name_and_password_round_trip() {
   std::string password;
   for (char c = ' '; c < ' ' + 63; c++) password += c;
   for (const std::string& secret : {password, std::string("_`abcdefghijklmnopqrstuvwxyz{|}~")}) {
-    const Settings decoded = decodeOrFail(encodeSettings({{}, name, secret}));
+    const Settings decoded = decodeOrFail(encodeSettings({{}, name, secret, {}}));
     TEST_ASSERT_EQUAL_STRING(name.c_str(), decoded.wifiSsid.c_str());
     TEST_ASSERT_EQUAL_STRING(secret.c_str(), decoded.wifiPassword.c_str());
   }
@@ -93,6 +98,67 @@ void test_encoded_settings_round_trip_with_password() {
   TEST_ASSERT_EQUAL(2, decoded.boardSelection.routeDirectionIds.size());
 }
 
+// As every document written before brightness and Night Hours could be chosen.
+void test_a_document_without_brightness_and_night_hours_gets_the_defaults() {
+  const DisplaySettings display = decodeOrFail(withDisplay("")).display;
+
+  TEST_ASSERT_EQUAL(80, display.dayBacklight);
+  TEST_ASSERT_EQUAL(20, display.nightBacklight);
+  TEST_ASSERT_TRUE(display.nightHours.on);
+  TEST_ASSERT_EQUAL(22 * 60, display.nightHours.start);
+  TEST_ASSERT_EQUAL(7 * 60, display.nightHours.end);
+}
+
+// Older firmware refuses a document over 512 bytes, so the defaults take no room.
+void test_the_defaults_are_not_written() {
+  TEST_ASSERT_EQUAL_STRING(
+      R"({"stationId":"","routeDirectionIds":[],"platforms":[],"wifiSsid":"home","wifiPassword":""})",
+      encodeSettings({{}, "home", "", {}}).c_str());
+}
+
+void test_brightness_and_night_hours_round_trip() {
+  Settings settings{{}, "home", "", {}};
+  settings.display = {100, 5, {false, 30, 23 * 60 + 30}};
+
+  const DisplaySettings display = decodeOrFail(encodeSettings(settings)).display;
+
+  TEST_ASSERT_EQUAL(100, display.dayBacklight);
+  TEST_ASSERT_EQUAL(5, display.nightBacklight);
+  TEST_ASSERT_FALSE(display.nightHours.on);
+  TEST_ASSERT_EQUAL(30, display.nightHours.start);
+  TEST_ASSERT_EQUAL(23 * 60 + 30, display.nightHours.end);
+}
+
+void test_a_level_out_of_range_is_brought_into_it() {
+  const DisplaySettings display =
+      decodeOrFail(withDisplay(R"("dayLevel": 250, "nightLevel": 0)")).display;
+
+  TEST_ASSERT_EQUAL(100, display.dayBacklight);
+  TEST_ASSERT_EQUAL(kMinBacklight, display.nightBacklight);
+}
+
+void test_a_value_of_the_wrong_kind_gets_the_default_and_keeps_the_rest() {
+  const Settings settings = decodeOrFail(
+      withDisplay(R"("dayLevel": "high", "nightLevel": 12, "nightOff": 3, "nightStart": 75)"));
+
+  TEST_ASSERT_EQUAL_STRING("home", settings.wifiSsid.c_str());
+  TEST_ASSERT_EQUAL(80, settings.display.dayBacklight);
+  TEST_ASSERT_EQUAL(12, settings.display.nightBacklight);
+  TEST_ASSERT_TRUE(settings.display.nightHours.on);
+  TEST_ASSERT_EQUAL(22 * 60, settings.display.nightHours.start);
+}
+
+// A time off the half hour or the day, or a start equal to the end, leaves nothing to show.
+void test_times_that_cannot_be_chosen_get_the_default_times() {
+  for (const char* times :
+       {R"("nightStart": 1440, "nightEnd": 60)", R"("nightStart": -30, "nightEnd": 60)",
+        R"("nightStart": 60, "nightEnd": 45)", R"("nightStart": 60, "nightEnd": 60)"}) {
+    const NightHours hours = decodeOrFail(withDisplay(times)).display.nightHours;
+    TEST_ASSERT_EQUAL_MESSAGE(22 * 60, hours.start, times);
+    TEST_ASSERT_EQUAL_MESSAGE(7 * 60, hours.end, times);
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_decodes_settings_with_password);
@@ -105,5 +171,11 @@ int main() {
   RUN_TEST(test_rejects_wrong_type);
   RUN_TEST(test_rejects_document_that_is_not_an_object);
   RUN_TEST(test_encoded_settings_round_trip_with_password);
+  RUN_TEST(test_a_document_without_brightness_and_night_hours_gets_the_defaults);
+  RUN_TEST(test_the_defaults_are_not_written);
+  RUN_TEST(test_brightness_and_night_hours_round_trip);
+  RUN_TEST(test_a_level_out_of_range_is_brought_into_it);
+  RUN_TEST(test_a_value_of_the_wrong_kind_gets_the_default_and_keeps_the_rest);
+  RUN_TEST(test_times_that_cannot_be_chosen_get_the_default_times);
   return UNITY_END();
 }
