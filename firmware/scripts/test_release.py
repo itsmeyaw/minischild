@@ -15,6 +15,7 @@ echo "$*" >>"$GH_LOG"
 case "$*" in
   "release list "*) [ -z "$GH_DOWN" ] || exit 1; printf '%s' "$RELEASES" ;;
   "release view "*) exit 1 ;;
+  "release create "*) [ -z "$GH_REFUSES" ] || exit 1 ;;
 esac
 """
 
@@ -53,6 +54,8 @@ class Release(unittest.TestCase):
         self.git("init", "-q")
         self.commit()
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        # publish asks origin for the tags.
+        self.git("remote", "add", "origin", ".")
         for tag in ("v1.2.3", "v1.9.0"):
             self.git("tag", tag)
 
@@ -64,9 +67,8 @@ class Release(unittest.TestCase):
     def commit(self, message="c"):
         self.git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m", message)
 
-    def tag_beside_main(self):
-        self.commit()
-        self.git("tag", "-f", "-a", "-m", "t", "v1.2.3")
+    def head(self):
+        return self.git("rev-parse", "HEAD")
 
     def write(self, name, text):
         with open(os.path.join(self.root, name), "w") as file:
@@ -98,29 +100,52 @@ class Release(unittest.TestCase):
             with self.subTest(tag):
                 self.assert_fails(self.release("check", tag), "not vX.Y.Z")
 
-    def test_a_tag_on_main_is_accepted_also_after_main_moved_on(self):
+    def test_a_commit_on_main_is_accepted_also_after_main_moved_on(self):
+        released = self.head()
         self.commit()
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        self.assert_ok(self.release("onmain", "v1.2.3"))
+        self.assert_ok(self.release("onmain", released))
 
-    def test_a_tag_beside_main_is_refused(self):
-        self.tag_beside_main()
-        self.assert_fails(self.release("onmain", "v1.2.3"), "not on main")
+    def test_a_commit_beside_main_is_refused(self):
+        self.commit()
+        self.assert_fails(self.release("onmain", self.head()), "not on main")
 
-    def test_a_tag_is_refused_when_main_is_unknown(self):
+    def test_a_commit_is_refused_when_main_is_unknown(self):
         self.git("update-ref", "-d", "refs/remotes/origin/main")
-        self.assert_fails(self.release("onmain", "v1.2.3"), "not on main")
+        self.assert_fails(self.release("onmain", self.head()), "not on main")
 
-    def test_nothing_is_signed_for_a_tag_beside_main(self):
-        self.tag_beside_main()
+    def test_nothing_is_signed_for_a_commit_beside_main(self):
+        self.commit()
         self.assert_fails(self.sign(), "not on main")
         with open(os.path.join(self.root, "dist", "manifest.sig")) as file:
             self.assertEqual(file.read(), "content of manifest.sig")
 
-    def test_nothing_is_published_for_a_tag_beside_main(self):
-        self.tag_beside_main()
+    def test_nothing_is_published_for_a_commit_beside_main(self):
+        self.commit()
         result, calls = self.publish()
         self.assert_fails(result, "not on main")
+        self.assertEqual(calls, [])
+
+    def test_nothing_is_published_for_a_tag_of_another_commit(self):
+        for kind in (["-f"], ["-f", "-a", "-m", "t"]):
+            with self.subTest(kind):
+                self.setUp()
+                self.commit()
+                self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+                self.git("tag", *kind, "v1.2.3", "HEAD~1")
+                result, calls = self.publish()
+                self.assert_fails(result, "already exists on another commit")
+                self.assertEqual(calls, [])
+
+    def test_an_annotated_tag_of_the_same_commit_is_no_obstacle(self):
+        self.git("tag", "-f", "-a", "-m", "t", "v1.2.3")
+        result, _ = self.publish()
+        self.assert_ok(result)
+
+    def test_nothing_is_published_when_the_tags_cannot_be_asked(self):
+        self.git("remote", "set-url", "origin", "nowhere")
+        result, calls = self.publish()
+        self.assert_fails(result, "cannot ask origin")
         self.assertEqual(calls, [])
 
     def test_a_release_needs_the_public_key(self):
@@ -203,8 +228,7 @@ class Release(unittest.TestCase):
         self.history("fix: a", "feat: b")
         result = self.release("summary", "v1.3.0")
         self.assert_ok(result)
-        head = self.git("rev-parse", "HEAD")
-        for line in ("## Publish v1.3.0", "Commit: " + head, "Version before: v1.2.3"):
+        for line in ("## Publish v1.3.0", "Commit: " + self.head(), "Version before: v1.2.3"):
             self.assertIn(line, result.stdout)
         self.assertRegex(result.stdout, r"\n    \w+ feat: b\n    \w+ fix: a\n$")
 
@@ -288,7 +312,7 @@ class Release(unittest.TestCase):
     def test_a_missing_file_has_no_size_and_does_not_fit(self):
         self.assert_fails(self.release("size", "nothing.bin"), "cannot read nothing.bin")
 
-    def publish(self, tag="v1.2.3", releases=(), down=""):
+    def publish(self, tag="v1.2.3", releases=(), down="", refused=""):
         """releases: (tag, is draft, is latest) as GitHub lists them."""
         self.write("gh", GH)
         os.chmod(os.path.join(self.root, "gh"), 0o755)
@@ -302,6 +326,7 @@ class Release(unittest.TestCase):
             PATH=self.root + os.pathsep + os.environ["PATH"],
             GH_LOG=log,
             GH_DOWN=down,
+            GH_REFUSES=refused,
             RELEASES="".join("%s %s %s\n" % release for release in releases),
         )
         calls = []
@@ -314,10 +339,15 @@ class Release(unittest.TestCase):
         result, calls = self.publish(releases=[("v1.2.2", "false", "true")])
         self.assert_ok(result)
         self.assertEqual(len(calls), 2)
-        self.assertTrue(calls[0].startswith("release create v1.2.3 --draft --verify-tag"))
+        create = "release create v1.2.3 --draft --target %s " % self.head()
+        self.assertTrue(calls[0].startswith(create), calls[0])
         for name in ASSETS:
             self.assertIn("dist/" + name, calls[0])
         self.assertEqual(calls[1], "release edit v1.2.3 --draft=false --latest")
+
+    def test_a_failed_upload_says_what_else_can_cause_it(self):
+        result, _ = self.publish(refused="yes")
+        self.assert_fails(result, ".github/workflows")
 
     def test_publishes_the_first_release(self):
         result, calls = self.publish()
