@@ -29,47 +29,38 @@ class FakeView : public BoardView {
   size_t rowCount = 5;
   int renders = 0;
   int noConnections = 0;
-  std::vector<Refresh> refreshes;
   // Details of the most recent render call.
   bool lastWasNoConnection = false;
   std::vector<std::string> lastRoutes;
   std::optional<time_t> lastStaleSince;
-  Refresh lastRefresh = Refresh::Partial;
   time_t lastNow = 0;
 
   size_t rows() const override { return rowCount; }
 
-  void render(const DepartureBoard& board, time_t now, std::optional<time_t> staleSince,
-              Refresh refresh) override {
+  void render(const DepartureBoard& board, time_t now, std::optional<time_t> staleSince) override {
     renders++;
-    refreshes.push_back(refresh);
     lastWasNoConnection = false;
     lastRoutes.clear();
     for (const Departure& d : board.departures) lastRoutes.push_back(d.routeShortName);
     lastStaleSince = staleSince;
-    lastRefresh = refresh;
     lastNow = now;
   }
 
   int loadings = 0;
 
-  void renderLoading(time_t now, Refresh refresh) override {
+  void renderLoading(time_t now) override {
     loadings++;
-    refreshes.push_back(refresh);
     lastWasNoConnection = false;
     lastRoutes.clear();
     lastStaleSince = std::nullopt;
-    lastRefresh = refresh;
     lastNow = now;
   }
 
-  void renderNoConnection(time_t now, Refresh refresh) override {
+  void renderNoConnection(time_t now) override {
     noConnections++;
-    refreshes.push_back(refresh);
     lastWasNoConnection = true;
     lastRoutes.clear();
     lastStaleSince = std::nullopt;
-    lastRefresh = refresh;
     lastNow = now;
   }
 };
@@ -121,7 +112,7 @@ void setUp() {
 
 void tearDown() {}
 
-void test_first_tick_fetches_and_renders_fresh_board_fully() {
+void test_first_tick_fetches_and_renders_fresh_board() {
   provider.result = boardWith({scheduledAt("S1", NOON + 5 * 60)});
   BoardController controller(provider, view, clock_, immediately, {});
 
@@ -130,7 +121,6 @@ void test_first_tick_fetches_and_renders_fresh_board_fully() {
   TEST_ASSERT_EQUAL(1, provider.fetches);
   TEST_ASSERT_EQUAL(1, view.renders);
   TEST_ASSERT_FALSE(view.lastStaleSince.has_value());
-  TEST_ASSERT_EQUAL(Refresh::Full, view.lastRefresh);
 }
 
 void test_tick_within_the_same_minute_neither_fetches_nor_renders() {
@@ -145,7 +135,7 @@ void test_tick_within_the_same_minute_neither_fetches_nor_renders() {
   TEST_ASSERT_EQUAL(1, view.renders);
 }
 
-void test_tick_in_the_next_minute_fetches_and_renders_partially() {
+void test_tick_in_the_next_minute_fetches_and_renders() {
   provider.result = boardWith({scheduledAt("S1", NOON + 5 * 60)});
   BoardController controller(provider, view, clock_, immediately, {});
   controller.tick();
@@ -155,7 +145,6 @@ void test_tick_in_the_next_minute_fetches_and_renders_partially() {
 
   TEST_ASSERT_EQUAL(2, provider.fetches);
   TEST_ASSERT_EQUAL(2, view.renders);
-  TEST_ASSERT_EQUAL(Refresh::Partial, view.lastRefresh);
 }
 
 void test_refresh_lands_on_the_next_full_minute_not_sixty_seconds_later() {
@@ -171,23 +160,6 @@ void test_refresh_lands_on_the_next_full_minute_not_sixty_seconds_later() {
   clock_.current = NOON + 60;
   controller.tick();
   TEST_ASSERT_EQUAL(2, provider.fetches);
-}
-
-void test_full_refresh_on_first_and_every_thirtieth_render() {
-  provider.result = boardWith({scheduledAt("S1", NOON + 5 * 60)});
-  BoardController controller(provider, view, clock_, immediately, {});
-
-  for (int i = 0; i < 31; i++) {
-    controller.tick();
-    clock_.current += 60;
-  }
-
-  TEST_ASSERT_EQUAL(31, view.renders);
-  TEST_ASSERT_EQUAL(0, view.loadings);  // one render a minute with a runner that runs at once
-  for (int i = 0; i < 31; i++) {
-    Refresh expected = (i == 0 || i == 30) ? Refresh::Full : Refresh::Partial;
-    TEST_ASSERT_EQUAL(expected, view.refreshes[i]);
-  }
 }
 
 void test_failed_fetch_within_three_minutes_renders_last_good_board_unmarked() {
@@ -673,11 +645,10 @@ void test_dropped_answer_does_not_end_the_wait_for_the_new_station() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_first_tick_fetches_and_renders_fresh_board_fully);
+  RUN_TEST(test_first_tick_fetches_and_renders_fresh_board);
   RUN_TEST(test_tick_within_the_same_minute_neither_fetches_nor_renders);
-  RUN_TEST(test_tick_in_the_next_minute_fetches_and_renders_partially);
+  RUN_TEST(test_tick_in_the_next_minute_fetches_and_renders);
   RUN_TEST(test_refresh_lands_on_the_next_full_minute_not_sixty_seconds_later);
-  RUN_TEST(test_full_refresh_on_first_and_every_thirtieth_render);
   RUN_TEST(test_failed_fetch_within_three_minutes_renders_last_good_board_unmarked);
   RUN_TEST(test_failed_fetch_exactly_three_minutes_after_last_good_is_still_unmarked);
   RUN_TEST(test_failed_fetch_after_three_minutes_marks_board_stale_since_last_good_fetch);

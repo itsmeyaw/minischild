@@ -13,7 +13,6 @@
 #include "util/job_runner.h"
 #include "view/board_view.h"
 
-constexpr int kFullRefreshEvery = 30;  // every 30th render is Refresh::Full
 constexpr time_t kStaleAfter =
     3 * 60;  // failed fetches up to this long after the last good one show nothing new
 
@@ -84,11 +83,9 @@ class BoardController {
 
   // Shows the last good board, however old, while any of its Departures are still upcoming.
   void render(time_t now) {
-    const Refresh refresh = renders_ % kFullRefreshEvery == 0 ? Refresh::Full : Refresh::Partial;
-    renders_++;
     if (lastGood_ && now < lastGoodAt_) lastGood_.reset();
     if (!lastGood_) {
-      renderWithoutBoard(now, refresh);
+      renderWithoutBoard(now);
       return;
     }
     DepartureBoard board{lastGood_->stopName, lastGood_->timestamp,
@@ -97,19 +94,19 @@ class BoardController {
     const bool old = now - lastGoodAt_ > kStaleAfter;
     if ((failed_ || old) && board.departures.empty() && !mayStayEmpty(*lastGood_, now)) {
       lastGood_.reset();
-      renderWithoutBoard(now, refresh);
+      renderWithoutBoard(now);
       return;
     }
     std::optional<time_t> staleSince;
     if (old) staleSince = lastGoodAt_;
-    view_.render(board, now, staleSince, refresh);
+    view_.render(board, now, staleSince);
   }
 
-  void renderWithoutBoard(time_t now, Refresh refresh) {
+  void renderWithoutBoard(time_t now) {
     if (failed_) {
-      view_.renderNoConnection(now, refresh);
+      view_.renderNoConnection(now);
     } else {
-      view_.renderLoading(now, refresh);
+      view_.renderLoading(now);
     }
   }
 
@@ -131,5 +128,4 @@ class BoardController {
   unsigned selections_ = 0;
   std::optional<DepartureBoard> lastGood_;
   time_t lastGoodAt_ = 0;
-  int renders_ = 0;
 };

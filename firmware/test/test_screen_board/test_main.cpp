@@ -222,7 +222,7 @@ void test_starting_says_it_is_connecting_and_shows_no_time() {
 }
 
 void test_loading_shows_the_header_and_says_so() {
-  f->view.renderLoading(NOW, Refresh::Full);
+  f->view.renderLoading(NOW);
 
   assertTexts({"14:32", "Tue 29 Dec", "Loading departures"});
   assertImage("loading");
