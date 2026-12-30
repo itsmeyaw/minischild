@@ -9,6 +9,7 @@
 #include "network/wifi_radio.h"
 #include "provider/setup_lookups.h"
 #include "settings/settings_store.h"
+#include "update/updater.h"
 #include "util/job_runner.h"
 #include "view/touchscreen/touchscreen_board_view.h"
 
@@ -20,6 +21,7 @@ struct SetupServices {
   SettingsStore& settings;
   Clock& clock;  // says whether it is night
   Backlight& backlight;
+  Updater& updater;
 };
 
 // Setting up a Device on its touchscreen: a tap on the Departure Board leads to the settings,
@@ -45,6 +47,10 @@ class SetupScreens {
   // Whether there is a saved network to stay on: none before the first is joined, and not while
   // another is being chosen.
   bool keepsNetwork() const;
+
+  // Whether a restart for an update would interrupt nothing the owner is doing: no setup screen is
+  // open, or the one that told about the update.
+  bool mayRestart() const;
 
   // Returns the error of a lookup that failed since the last call, for logging.
   std::optional<FetchError> takeError();

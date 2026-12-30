@@ -17,6 +17,7 @@
 #include "provider/mvv/setup_lookups.h"
 #include "settings/settings_store.h"
 #include "simulator/curl_http_get.h"
+#include "simulator/fake_update_source.h"
 #include "simulator/fake_wifi.h"
 #include "simulator/file_settings_backend.h"
 #include "simulator/station_argument.h"
@@ -78,11 +79,15 @@ void run(const std::string& argument) {
   SystemClock clock;
   FakeWifi wifi;
   addNetworks(wifi);
+  FakeUpdateSource updates;
+  updates.publish("v1.1.0");  // there to be found with Check in the settings
   wifi.use(stored.wifiSsid, stored.wifiPassword);
   ThreadRunner runner;  // after what its jobs use, so that it is destroyed before them
   BoardController controller(provider, view, clock, runner, selection.platforms);
   TitleBacklight backlight(window);
-  SetupScreens setup({lookups, runner, wifi, settings, clock, backlight}, controller, view);
+  Updater updater(updates, runner, {"v1.0.0", true, ""});
+  SetupScreens setup({lookups, runner, wifi, settings, clock, backlight, updater}, controller,
+                     view);
   // The saved name is another Station's than the one given.
   if (selection.stationId != stored.boardSelection.stationId) view.setStationName("");
   while (!closed) {

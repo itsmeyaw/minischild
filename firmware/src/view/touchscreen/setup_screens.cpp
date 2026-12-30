@@ -13,6 +13,7 @@
 #include "platforms_screen.h"
 #include "route_directions_screen.h"
 #include "station_screen.h"
+#include "update_screen.h"
 #include "util/wipe.h"
 #include "widgets.h"
 #include "wifi_screen.h"
@@ -68,6 +69,7 @@ class SetupScreens::Screens {
   bool isOpen() const { return !lv_obj_is_hidden(page_); }
   bool isFirstStart() const { return firstStart_; }
   bool keepsNetwork() const { return hasNetwork_ && !wifi_; }
+  bool mayRestart() const { return !isOpen() || update_; }
   std::optional<FetchError> takeError() { return std::exchange(error_, std::nullopt); }
 
  private:
@@ -118,6 +120,7 @@ class SetupScreens::Screens {
     if (station_) station_->tick();
     if (wifi_) wifi_->tick();
     updateNight();
+    if (update_) update_->tick();
   }
 
   void emptyPage() {
@@ -127,6 +130,7 @@ class SetupScreens::Screens {
     brightness_.reset();
     nightHours_.reset();
     preview_.reset();
+    update_.reset();
     if (wifi_) {
       wifi_.reset();
       rejoin();  // also when the WiFi was left in the middle of a join
@@ -162,6 +166,12 @@ class SetupScreens::Screens {
     setting(list, 5, "Night Hours",
             night.on ? timeOfDay(night.start) + " to " + timeOfDay(night.end) : "Off",
             [this] { showNightHours(); });
+    setting(list, 6, "Version", services_.updater.status().running, [this] { showUpdate(); });
+  }
+
+  void showUpdate() {
+    emptyPage();
+    update_ = std::make_unique<UpdateScreen>(page_, services_.updater, [this] { showSettings(); });
   }
 
   void showBrightness() {
@@ -320,6 +330,7 @@ class SetupScreens::Screens {
   NightShift night_;
   DisplaySettings display_;   // as saved
   bool wakingTouch_ = false;  // the touch on the board began at night
+  std::unique_ptr<UpdateScreen> update_;
   bool firstStart_ = false;
   bool hasNetwork_ = false;  // one is saved
   std::optional<FetchError> error_;
@@ -336,5 +347,7 @@ bool SetupScreens::isOpen() const { return screens_->isOpen(); }
 bool SetupScreens::isFirstStart() const { return screens_->isFirstStart(); }
 
 bool SetupScreens::keepsNetwork() const { return screens_->keepsNetwork(); }
+
+bool SetupScreens::mayRestart() const { return screens_->mayRestart(); }
 
 std::optional<FetchError> SetupScreens::takeError() { return screens_->takeError(); }

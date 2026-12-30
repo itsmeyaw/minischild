@@ -78,7 +78,7 @@ void runUpdates() {
     }
   }
   // Not in the middle of what the owner is doing.
-  if (updater->restartDue() && !setupScreens->isOpen()) {
+  if (updater->restartDue() && setupScreens->mayRestart()) {
     Serial.println("Update: restarting");
     ESP.restart();
   }
@@ -116,11 +116,11 @@ void setup() {
   runner.emplace();
   controller.emplace(setupDepartureProvider(settings.boardSelection), view, systemClock, *runner,
                      settings.boardSelection.platforms);
-  setupScreens.emplace(
-      SetupServices{setupLookups(), *runner, *wifi, settingsStore, systemClock, backlight},
-      *controller, view);
   updater.emplace(updateSource, *runner,
                   Firmware{FIRMWARE_VERSION, *kUpdatePublicKey != '\0', undone});
+  setupScreens.emplace(SetupServices{setupLookups(), *runner, *wifi, settingsStore, systemClock,
+                                     backlight, *updater},
+                       *controller, view);
   // Drawn only now that the brightness and the colours are those of the time of day.
   view.renderStarting();
   lv_timer_handler();
