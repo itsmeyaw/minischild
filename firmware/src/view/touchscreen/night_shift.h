@@ -13,8 +13,9 @@ class NightShift {
  public:
   NightShift(Clock& clock, Backlight& backlight, TouchscreenBoardView& board);
 
-  // Call often. inUse keeps it day beyond the time a touch does.
-  void update(const DisplaySettings& display, bool inUse);
+  // Call often. inUse keeps it day beyond the time a touch does, and preview sets the level while
+  // one is being chosen.
+  void update(const DisplaySettings& display, bool inUse, std::optional<int> preview);
 
   // Whether the screen shows its night look.
   bool isNightLook() const { return night_; }
