@@ -5,16 +5,20 @@
 #include "device/backlight.h"
 #include "device/lgfx_fnk0104s.h"
 #include "setup.h"
+#include "view/touchscreen/touch_queue.h"
 #include "view/touchscreen/touchscreen_board_view.h"
 
 namespace {
 constexpr int32_t kWidth = 480;
 constexpr int32_t kHeight = 320;
 constexpr int32_t kBufferLines = 40;
+constexpr uint32_t kTouchEveryMs = 10;
+constexpr uint32_t kTouchStack = 4096;
 
 LgfxFnk0104s lcd;
 // In internal memory, where the SPI's DMA can read it.
 alignas(4) uint16_t drawBuffer[kWidth * kBufferLines];
+TouchQueue touches;
 
 void flush(lv_display_t* display, const lv_area_t* area, uint8_t* pixels) {
   // The type tells LovyanGFX to swap the bytes for the panel.
@@ -23,12 +27,16 @@ void flush(lv_display_t* display, const lv_area_t* area, uint8_t* pixels) {
   lv_display_flush_ready(display);
 }
 
-void readTouch(lv_indev_t* /*input*/, lv_indev_data_t* data) {
-  uint16_t x = 0;
-  uint16_t y = 0;
-  const bool touched = lcd.getTouch(&x, &y);
-  data->state = touched ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-  if (touched) data->point = {x, y};
+// Its own task above loop(), so that a touch is seen while LVGL draws. It alone uses the chip's
+// I2C.
+void readTouch(void* /*unused*/) {
+  for (;;) {
+    uint16_t x = 0;
+    uint16_t y = 0;
+    const bool touched = lcd.getTouch(&x, &y);
+    touches.sample(touched, x, y, millis());
+    vTaskDelay(pdMS_TO_TICKS(kTouchEveryMs));
+  }
 }
 
 uint32_t milliseconds() { return millis(); }
@@ -45,9 +53,12 @@ TouchscreenBoardView& setupBoardView() {
   lv_display_set_buffers(display, drawBuffer, nullptr, sizeof(drawBuffer),
                          LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display, flush);
-  lv_indev_t* touch = lv_indev_create();
-  lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
-  lv_indev_set_read_cb(touch, readTouch);
+  touches.addInput();
+  if (xTaskCreatePinnedToCore(readTouch, "touch", kTouchStack, nullptr,
+                              uxTaskPriorityGet(nullptr) + 1, nullptr,
+                              xPortGetCoreID()) != pdPASS) {
+    Serial.println("Touch init failed");
+  }
   setBacklight(kDayBacklight);
   static TouchscreenBoardView view;
   return view;

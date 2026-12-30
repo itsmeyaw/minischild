@@ -63,6 +63,8 @@ class LgfxFnk0104s : public lgfx::LGFX_Device {
     config.pin_int = 17;
     config.pin_rst = 18;
     config.freq = 400000;
+    // Not on the panel's bus. Said, or a read from another task would end the panel's transaction.
+    config.bus_shared = false;
     config.x_min = 0;
     config.x_max = 319;
     config.y_min = 0;
