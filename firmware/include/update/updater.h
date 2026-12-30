@@ -46,16 +46,12 @@ class Updater {
   // The nightly check, when it is due and may start now; the clock must be set. random is a new
   // random number.
   void tick(time_t now, bool mayStart, uint32_t random) {
-    if (mayStart && canCheck() && schedule_.due(now, random)) check();
+    if (mayStart && canCheck() && schedule_.due(now, random)) start(/*byHand=*/false);
   }
 
-  // Checks now, and installs what is newer.
+  // Checks now, because the owner asked, and installs what is newer, even one that was undone.
   void check() {
-    if (!canCheck()) return;
-    state_ = UpdateState::Checking;
-    runner_.run([this, &source = source_, firmware = firmware_]() -> JobRunner::Apply {
-      return [this, found = look(source, firmware)] { apply(found); };
-    });
+    if (canCheck()) start(/*byHand=*/true);
   }
 
   // Whether check() would do anything now.
@@ -82,8 +78,15 @@ class Updater {
     std::optional<Manifest> manifest;  // with Installing
   };
 
+  void start(bool byHand) {
+    state_ = UpdateState::Checking;
+    runner_.run([this, &source = source_, firmware = firmware_, byHand]() -> JobRunner::Apply {
+      return [this, found = look(source, firmware, byHand)] { apply(found); };
+    });
+  }
+
   // Nothing in the manifest is looked at before its signature has been checked.
-  static Found look(UpdateSource& source, const Firmware& firmware) {
+  static Found look(UpdateSource& source, const Firmware& firmware, bool byHand) {
     const UpdateSource::File manifest = source.fetch("manifest.json", kMaxManifestSize);
     if (manifest.status == 404) return {UpdateState::NothingPublished, {}};
     if (manifest.status != 200) return {UpdateState::Unreachable, {}};
@@ -91,14 +94,14 @@ class Updater {
     if (signature.status == 404) return {UpdateState::NotSigned, {}};
     if (signature.status != 200) return {UpdateState::Unreachable, {}};
     if (!source.isSigned(manifest.body, signature.body)) return {UpdateState::NotSigned, {}};
-    return judge(parseManifest(manifest.body), firmware, source.slotSize());
+    return judge(parseManifest(manifest.body), firmware, byHand, source.slotSize());
   }
 
-  static Found judge(const std::optional<Manifest>& manifest, const Firmware& firmware,
+  static Found judge(const std::optional<Manifest>& manifest, const Firmware& firmware, bool byHand,
                      size_t slot) {
     if (!manifest) return {UpdateState::Unreadable, {}};
     if (!isNewer(manifest->version, firmware.version)) return {UpdateState::UpToDate, {}};
-    if (manifest->version == firmware.undone) return {UpdateState::Undone, manifest};
+    if (!byHand && manifest->version == firmware.undone) return {UpdateState::Undone, manifest};
     if (manifest->size > slot) return {UpdateState::TooBig, {}};
     return {UpdateState::Installing, manifest};
   }

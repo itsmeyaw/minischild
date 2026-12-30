@@ -28,7 +28,7 @@ inline UpdateMessage updateMessage(const UpdateStatus& status) {
     case UpdateState::NothingPublished:
       return {"No update published yet", ""};
     case UpdateState::Undone:
-      return {status.version + " didn't work and was undone", "It will not be tried again", true};
+      return {status.version + " didn't work and was undone", "Check tries it again", true};
     case UpdateState::Installing:
     case UpdateState::Installed:
       return {"Installing " + status.version + "\u2026", "The Device restarts by itself"};

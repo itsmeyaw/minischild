@@ -35,5 +35,7 @@ inline TrialRecord atStart(TrialRecord record, const std::string& running, bool 
     if (record.trying != running) record.failed = record.trying;
     record.trying.clear();
   }
+  // An undone one that was installed again by hand, and works.
+  if (!onTrial && record.failed == running) record.failed.clear();
   return record;
 }
