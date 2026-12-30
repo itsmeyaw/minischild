@@ -29,6 +29,12 @@ static std::string withDisplay(const std::string& values) {
          (values.empty() ? "" : ", " + values) + "}";
 }
 
+static Settings storedWithName(const std::string& name) {
+  Settings settings{{"de:09162:2", {}, {}}, "home", "", {}, ""};
+  settings.stationName = name;
+  return settings;
+}
+
 void setUp() {}
 void tearDown() {}
 
@@ -54,7 +60,7 @@ void test_without_a_password_the_network_is_open() {
 
 // Between the WiFi and the Station of a first start.
 void test_wifi_without_a_station_is_kept() {
-  const Settings decoded = decodeOrFail(encodeSettings({{}, "home", "correct horse", {}}));
+  const Settings decoded = decodeOrFail(encodeSettings({{}, "home", "correct horse", {}, ""}));
   TEST_ASSERT_EQUAL_STRING("", decoded.boardSelection.stationId.c_str());
   TEST_ASSERT_EQUAL_STRING("home", decoded.wifiSsid.c_str());
   TEST_ASSERT_EQUAL_STRING("correct horse", decoded.wifiPassword.c_str());
@@ -66,7 +72,7 @@ void test_any_network_name_and_password_round_trip() {
   std::string password;
   for (char c = ' '; c < ' ' + 63; c++) password += c;
   for (const std::string& secret : {password, std::string("_`abcdefghijklmnopqrstuvwxyz{|}~")}) {
-    const Settings decoded = decodeOrFail(encodeSettings({{}, name, secret, {}}));
+    const Settings decoded = decodeOrFail(encodeSettings({{}, name, secret, {}, ""}));
     TEST_ASSERT_EQUAL_STRING(name.c_str(), decoded.wifiSsid.c_str());
     TEST_ASSERT_EQUAL_STRING(secret.c_str(), decoded.wifiPassword.c_str());
   }
@@ -113,11 +119,11 @@ void test_a_document_without_brightness_and_night_hours_gets_the_defaults() {
 void test_the_defaults_are_not_written() {
   TEST_ASSERT_EQUAL_STRING(
       R"({"stationId":"","routeDirectionIds":[],"platforms":[],"wifiSsid":"home","wifiPassword":""})",
-      encodeSettings({{}, "home", "", {}}).c_str());
+      encodeSettings({{}, "home", "", {}, ""}).c_str());
 }
 
 void test_brightness_and_night_hours_round_trip() {
-  Settings settings{{}, "home", "", {}};
+  Settings settings{{}, "home", "", {}, ""};
   settings.display = {100, 5, {false, 30, 23 * 60 + 30}};
 
   const DisplaySettings display = decodeOrFail(encodeSettings(settings)).display;
@@ -159,6 +165,24 @@ void test_times_that_cannot_be_chosen_get_the_default_times() {
   }
 }
 
+void test_the_stations_name_round_trips() {
+  Settings settings = storedWithName("K\u00f6nigsplatz (Stra\u00dfe)");
+  TEST_ASSERT_EQUAL_STRING("K\u00f6nigsplatz (Stra\u00dfe)",
+                           decodeOrFail(encodeSettings(settings)).stationName.c_str());
+}
+
+// As firmware before the name was saved wrote it, or with something else under that name.
+void test_a_document_without_a_stations_name_loads_with_none() {
+  TEST_ASSERT_EQUAL_STRING("", decodeOrFail(withDisplay("")).stationName.c_str());
+  const Settings other = decodeOrFail(withDisplay(R"("stationName": 7)"));
+  TEST_ASSERT_EQUAL_STRING("", other.stationName.c_str());
+  TEST_ASSERT_EQUAL_STRING("de:09162:2", other.boardSelection.stationId.c_str());
+}
+
+void test_no_name_is_not_written() {
+  TEST_ASSERT_EQUAL(std::string::npos, encodeSettings(storedWithName("")).find("stationName"));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_decodes_settings_with_password);
@@ -177,5 +201,8 @@ int main() {
   RUN_TEST(test_a_level_out_of_range_is_brought_into_it);
   RUN_TEST(test_a_value_of_the_wrong_kind_gets_the_default_and_keeps_the_rest);
   RUN_TEST(test_times_that_cannot_be_chosen_get_the_default_times);
+  RUN_TEST(test_the_stations_name_round_trips);
+  RUN_TEST(test_a_document_without_a_stations_name_loads_with_none);
+  RUN_TEST(test_no_name_is_not_written);
   return UNITY_END();
 }

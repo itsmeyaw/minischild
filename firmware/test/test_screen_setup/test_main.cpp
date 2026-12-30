@@ -80,6 +80,8 @@ class FakeLookups : public SetupLookups {
 
 class FakeBackend : public SettingsBackend {
  public:
+  explicit FakeBackend(std::optional<std::string> stored) : document(std::move(stored)) {}
+
   std::optional<std::string> document;
   bool broken = false;
 
@@ -122,7 +124,7 @@ class FakeRunner : public JobRunner {
 };
 
 static Settings storedSettings() {
-  return {{"de:09162:2", {"ddb:920S1: :H"}, {"1"}}, "home", "secret123", {}};
+  return {{"de:09162:2", {"ddb:920S1: :H"}, {"1"}}, "home", "secret123", {}, ""};
 }
 
 class FakeBacklight : public Backlight {
@@ -132,7 +134,8 @@ class FakeBacklight : public Backlight {
 
 // Everything one test uses, made anew for each.
 struct Fixture {
-  explicit Fixture(const Settings& defaults) : settings{backend, defaults} {
+  explicit Fixture(const Settings& defaults, std::optional<std::string> document = std::nullopt)
+      : backend{std::move(document)}, settings{backend, defaults} {
     wifi.networks = {{"cafe", -60, WifiSecurity::Open},
                      {"home", -40, WifiSecurity::Password},
                      {"neighbour", -70, WifiSecurity::Password}};
@@ -490,6 +493,66 @@ void test_the_station_stays_named_when_an_old_board_runs_out() {
 
   assertShows("No connection, still trying");
   assertShows("Marienplatz");
+}
+
+// Powers the Device off and on: everything anew but what is stored. Jobs are held from then on.
+static void restart() {
+  const std::optional<std::string> document = f->backend.document;
+  f.reset();  // before the next: there is one screen
+  f = std::make_unique<Fixture>(storedSettings(), document);
+  f->runner.holding = true;
+}
+
+static void pickKoenigsplatz() {
+  openStationScreen();
+  search("koni", {{"de:09162:2", "K\u00f6nigsplatz"}});
+  tapRow(0);
+}
+
+// The provider goes on saying Marienplatz; the name is the one picked in the search.
+void test_the_picked_name_is_the_headers_after_a_restart() {
+  pickKoenigsplatz();
+  restart();
+
+  f->controller.tick();
+  assertShows("Loading departures");
+  assertShows("K\u00f6nigsplatz");
+
+  f->runner.start();
+  f->runner.applyNewest();
+  assertShows("Moosach");
+  assertShows("K\u00f6nigsplatz");
+  assertHides("Marienplatz");
+}
+
+void test_the_picked_name_shows_without_a_connection() {
+  pickKoenigsplatz();
+  restart();
+  f->provider.offline = true;
+
+  f->controller.tick();
+  f->runner.start();
+  f->runner.applyNewest();
+
+  assertShows("No connection, still trying");
+  assertShows("K\u00f6nigsplatz");
+}
+
+void test_an_old_stations_board_does_not_bring_back_its_name() {
+  openStationScreen();
+  search("mari", marienStations());
+  f->runner.holding = true;
+  f->clock.current = NOW + 60;
+  f->controller.tick();
+  f->runner.start();  // asked for Marienplatz, the answer is still on the way
+
+  tapRow(2);
+  f->controller.tick();
+  f->runner.applyNewest();
+
+  assertShows("Loading departures");
+  assertShows("Mariahilfplatz");
+  assertHides("Marienplatz");
 }
 
 void test_a_failed_save_says_so_and_keeps_the_old_station() {
@@ -1114,7 +1177,7 @@ void test_a_first_start_neither_times_out_nor_leads_to_the_board() {
 }
 
 void test_a_first_start_cut_after_wifi_continues_at_the_station() {
-  startNewDevice({{}, "home", "secret123", {}});
+  startNewDevice({{}, "home", "secret123", {}, ""});
 
   assertShows("Station name");
   TEST_ASSERT_TRUE(f->setup->isFirstStart());
@@ -1168,6 +1231,22 @@ static std::string savedRouteDirections() {
     all += id + "|";
   }
   return all;
+}
+
+void test_saving_route_directions_keeps_the_saved_name() {
+  pickKoenigsplatz();
+  restart();
+  f->lookups.directions = marienDirections();
+  f->runner.holding = false;
+  openSettings();
+  tapRouteSetting();
+  f->runner.holding = true;
+
+  tapSave();
+  f->controller.tick();
+
+  assertShows("Loading departures");
+  assertShows("K\u00f6nigsplatz");
 }
 
 void test_the_settings_say_how_many_route_directions_are_chosen() {
@@ -1606,6 +1685,10 @@ int main() {
   RUN_TEST(test_picking_a_station_saves_it_and_shows_its_board);
   RUN_TEST(test_the_picked_station_is_named_before_and_without_its_board);
   RUN_TEST(test_the_station_stays_named_when_an_old_board_runs_out);
+  RUN_TEST(test_the_picked_name_is_the_headers_after_a_restart);
+  RUN_TEST(test_the_picked_name_shows_without_a_connection);
+  RUN_TEST(test_an_old_stations_board_does_not_bring_back_its_name);
+  RUN_TEST(test_saving_route_directions_keeps_the_saved_name);
   RUN_TEST(test_a_failed_save_says_so_and_keeps_the_old_station);
   RUN_TEST(test_two_minutes_without_a_touch_return_to_the_board);
   RUN_TEST(test_long_names_fit_the_settings_list_and_the_text_field);

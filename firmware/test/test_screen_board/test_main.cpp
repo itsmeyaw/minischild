@@ -9,6 +9,7 @@
 
 #include "../immediate_runner.h"
 #include "board/board_controller.h"
+#include "provider/mvv/departure_parser.h"
 #include "simulator/memory_screen.h"
 #include "view/touchscreen/touchscreen_board_view.h"
 
@@ -285,6 +286,49 @@ void test_long_route_name_is_shortened_and_leaves_room_for_the_headsign() {
   assertImage("long_route");
 }
 
+// MVV's answer whose soonest Departure names the Station first, the next one second.
+static FetchResult answerNaming(const std::string& first, const std::string& second) {
+  const auto departure = [](const std::string& station, const char* time) {
+    return R"({"station":{"name":")" + station + R"("},"departureDate":"20261229",)" +
+           R"("departurePlanned":")" + time + R"("})";
+  };
+  return parseMvvDepartures(
+      R"({"departures":[)" + departure(first, "14:34") + "," + departure(second, "14:40") + "]}",
+      NOW);
+}
+
+// The names that show, fetch after fetch, while MVV changes which of two comes first.
+static void assertHeaderStays(const std::string& saved, const std::string& first,
+                              const std::string& second, const std::string& shown) {
+  f->view.setStationName(saved);
+  BoardController controller(f->provider, f->view, f->clock, f->runner, {});
+  for (const auto& [soonest, next] : {std::pair{first, second}, std::pair{second, first}}) {
+    f->provider.result = answerNaming(soonest, next);
+    f->clock.current += 60;
+    controller.tick();
+    TEST_ASSERT_EQUAL_STRING(shown.c_str(), MemoryScreen::texts().at(2).c_str());
+  }
+}
+
+void test_the_header_keeps_the_saved_name_whichever_departure_comes_first() {
+  assertHeaderStays("Moosach", "Moosach", "Moosach Bahnhof", "Moosach");
+  assertHeaderStays("Moosach", "Moosach Bahnhof", "Moosach", "Moosach");
+}
+
+void test_without_a_saved_name_the_header_keeps_the_first_it_got() {
+  assertHeaderStays("", "Moosach", "Moosach Bahnhof", "Moosach");
+  assertHeaderStays("", "Moosach Bahnhof", "Moosach", "Moosach Bahnhof");
+}
+
+void test_a_change_of_colours_keeps_the_name_a_board_was_shown_with() {
+  show(designDepartures());
+
+  f->view.setStationName("Moosach");
+  f->view.setNight(true);
+
+  TEST_ASSERT_EQUAL_STRING("Marienplatz", MemoryScreen::texts().at(2).c_str());
+}
+
 void test_umlauts_sharp_s_and_accents_show() {
   show(
       {due("U3", "F\u00fcrstenried \u00d6stlich \u00c4u\u00dfere", 2),
@@ -314,6 +358,9 @@ int main() {
   RUN_TEST(test_loading_shows_the_header_and_says_so);
   RUN_TEST(test_long_headsign_is_shortened_before_delay_and_minutes);
   RUN_TEST(test_long_route_name_is_shortened_and_leaves_room_for_the_headsign);
+  RUN_TEST(test_the_header_keeps_the_saved_name_whichever_departure_comes_first);
+  RUN_TEST(test_without_a_saved_name_the_header_keeps_the_first_it_got);
+  RUN_TEST(test_a_change_of_colours_keeps_the_name_a_board_was_shown_with);
   RUN_TEST(test_umlauts_sharp_s_and_accents_show);
   return UNITY_END();
 }

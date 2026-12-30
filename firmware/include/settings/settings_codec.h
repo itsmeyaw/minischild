@@ -108,6 +108,7 @@ inline SettingsResult decodeSettings(std::string_view json) {
     return SettingsError{"wifiPassword over 64 bytes"};
   }
   settings.display = settings_codec::readDisplay(root);
+  settings.stationName = root["stationName"] | "";
   return settings;
 }
 
@@ -120,5 +121,6 @@ inline std::string encodeSettings(const Settings& settings) {
   doc["wifiSsid"] = settings.wifiSsid;
   doc["wifiPassword"] = settings.wifiPassword;
   settings_codec::writeDisplay(doc, settings.display);
+  if (!settings.stationName.empty()) doc["stationName"] = settings.stationName;
   return settings_codec::serialize(doc);
 }

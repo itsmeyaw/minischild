@@ -102,7 +102,7 @@ class FakeBacklight : public Backlight {
   int percent() const { return levels.empty() ? -1 : levels.back(); }
 };
 
-static Settings storedSettings() { return {{"de:09162:2", {}, {}}, "home", "secret123", {}}; }
+static Settings storedSettings() { return {{"de:09162:2", {}, {}}, "home", "secret123", {}, ""}; }
 
 struct Fixture {
   Fixture(const Settings& stored, time_t now) {

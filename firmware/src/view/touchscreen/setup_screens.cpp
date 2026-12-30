@@ -98,6 +98,7 @@ class SetupScreens::Screens {
     Settings stored = services_.settings.load();
     wipe(stored.wifiPassword);
     display_ = stored.display;
+    board_.setStationName(stored.stationName);
     hasNetwork_ = !stored.wifiSsid.empty();
     firstStart_ = stored.boardSelection.stationId.empty();
     if (!firstStart_) return;
@@ -250,9 +251,9 @@ class SetupScreens::Screens {
     Settings chosen = services_.settings.load();
     // The Route Directions and Platforms of the old Station do not exist at the new one.
     chosen.boardSelection = {station.id, {}, {}};
+    chosen.stationName = station.name;
     if (!apply(chosen)) return false;
     firstStart_ = false;
-    board_.setStationName(station.name);
     close();
     return true;
   }
@@ -300,6 +301,7 @@ class SetupScreens::Screens {
     wipe(chosen.wifiPassword);
     if (!saved) return false;
     controller_.select(chosen.boardSelection);
+    board_.setStationName(chosen.stationName);
     return true;
   }
 
