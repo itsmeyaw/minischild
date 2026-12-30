@@ -58,6 +58,9 @@ void logMemoryEveryMinute() {
 }
 }  // namespace
 
+// LVGL draws by recursion on the loop task: with 8 KB a screen's list leaves only 500 bytes.
+SET_LOOP_TASK_STACK_SIZE(12 * 1024);
+
 void setup() {
   Serial.begin(115200);
   Serial.printf("Minischild firmware %s\n", FIRMWARE_VERSION);
@@ -91,7 +94,7 @@ void loop() {
   }
   lv_timer_handler();
   if (const std::optional<FetchError> error = setupScreens->takeError()) {
-    Serial.printf("Station search: %s\n", error->message.c_str());
+    Serial.printf("Setup lookup: %s\n", error->message.c_str());
   }
   logMemoryEveryMinute();
   delay(5);

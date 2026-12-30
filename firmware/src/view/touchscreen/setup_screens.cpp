@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "route_directions_screen.h"
 #include "station_screen.h"
 #include "util/wipe.h"
 #include "widgets.h"
@@ -88,6 +89,7 @@ class SetupScreens::Screens {
 
   void emptyPage() {
     station_.reset();
+    routes_.reset();
     if (wifi_) {
       wifi_.reset();
       rejoin();  // also when the WiFi was left in the middle of a join
@@ -111,6 +113,9 @@ class SetupScreens::Screens {
     wipe(stored.wifiPassword);
     setting(list, 0, "WiFi", printableName(stored.wifiSsid), [this] { showWifi(); });
     setting(list, 1, "Station", board_.stationName(), [this] { showStation(); });
+    const size_t chosen = stored.boardSelection.routeDirectionIds.size();
+    setting(list, 2, "Route Directions", chosen == 0 ? "All" : std::to_string(chosen) + " chosen",
+            [this] { showRouteDirections(); });
   }
 
   // Where a screen goes back to: the settings, or on a first start the step before.
@@ -164,13 +169,39 @@ class SetupScreens::Screens {
     Settings chosen = services_.settings.load();
     // The Route Directions and Platforms of the old Station do not exist at the new one.
     chosen.boardSelection = {station.id, {}, {}};
+    if (!apply(chosen)) return false;
+    firstStart_ = false;
+    board_.setStationName(station.name);
+    close();
+    return true;
+  }
+
+  void showRouteDirections() {
+    emptyPage();
+    Settings stored = services_.settings.load();
+    wipe(stored.wifiPassword);
+    routes_ = std::make_unique<RouteDirectionsScreen>(
+        page_, services_.lookups, services_.runner, stored.boardSelection,
+        RouteDirectionsScreen::Actions{
+            [this] { showSettings(); },
+            [this](const std::vector<std::string>& ids) { return chooseRouteDirections(ids); },
+            [this](const FetchError& error) { error_ = error; }});
+  }
+
+  bool chooseRouteDirections(const std::vector<std::string>& ids) {
+    Settings chosen = services_.settings.load();
+    chosen.boardSelection.routeDirectionIds = ids;
+    if (!apply(chosen)) return false;
+    close();
+    return true;
+  }
+
+  // Saves a new Board Selection and shows it; false if it could not be saved.
+  bool apply(Settings& chosen) {
     const bool saved = services_.settings.save(chosen);
     wipe(chosen.wifiPassword);
     if (!saved) return false;
-    firstStart_ = false;
     controller_.select(chosen.boardSelection);
-    board_.setStationName(station.name);
-    close();
     return true;
   }
 
@@ -180,6 +211,7 @@ class SetupScreens::Screens {
   lv_obj_t* header_ = nullptr;  // hides the board's header while the settings button shows
   lv_obj_t* page_ = nullptr;    // the setup screen, over everything
   std::unique_ptr<StationScreen> station_;
+  std::unique_ptr<RouteDirectionsScreen> routes_;
   std::unique_ptr<WifiScreen> wifi_;
   bool firstStart_ = false;
   bool hasNetwork_ = false;  // one is saved
