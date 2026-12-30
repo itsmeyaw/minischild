@@ -154,6 +154,10 @@ static bool shows(const std::string& text) {
   return std::find(texts.begin(), texts.end(), text) != texts.end();
 }
 
+static void assertShows(const std::string& text) {
+  TEST_ASSERT_TRUE_MESSAGE(shows(text), text.c_str());
+}
+
 static void assertImage(const char* name) {
   TEST_ASSERT_TRUE_MESSAGE(
       MemoryScreen::matches(std::string("test_screen_night/reference/") + name + ".png"), name);
@@ -198,7 +202,7 @@ void test_old_data_at_night() {
   f->provider.offline = true;
   moveClockTo(at(22, 53));
 
-  TEST_ASSERT_TRUE(shows("No connection, last updated 22:49"));
+  assertShows("No connection, last updated 22:49");
   assertImage("night_old_data");
 }
 
@@ -207,7 +211,7 @@ void test_no_connection_at_night() {
   f->provider.offline = true;
   moveClockTo(at(23, 0));
 
-  TEST_ASSERT_TRUE(shows("No connection, still trying"));
+  assertShows("No connection, still trying");
   assertImage("night_no_connection");
 }
 
@@ -236,7 +240,7 @@ void test_a_touch_at_night_only_brightens() {
   assertImage("night_woken");
 
   tapBoard();
-  TEST_ASSERT_TRUE(shows("Settings"));
+  assertShows("Settings");
 }
 
 void test_the_first_touch_does_nothing_where_the_settings_button_would_be() {
@@ -246,7 +250,7 @@ void test_the_first_touch_does_nothing_where_the_settings_button_would_be() {
   tapSettingsButton();
 
   TEST_ASSERT_FALSE(f->setup->isOpen());
-  TEST_ASSERT_TRUE(shows("Settings"));
+  assertShows("Settings");
 }
 
 void test_a_drag_that_wakes_the_screen_does_nothing_else() {
@@ -325,11 +329,11 @@ static void tapSave() {
 void test_brightness_shows_both_levels() {
   startAt(NOW);
   openSettings();
-  TEST_ASSERT_TRUE(shows("80%, night 20%"));
+  assertShows("80%, night 20%");
   tapBrightnessRow();
 
-  TEST_ASSERT_TRUE(shows("80%"));
-  TEST_ASSERT_TRUE(shows("20%"));
+  assertShows("80%");
+  assertShows("20%");
   TEST_ASSERT_EQUAL(80, f->backlight.percent());
   assertImage("brightness");
   TEST_ASSERT_GREATER_OR_EQUAL_INT(44, MemoryScreen::smallestTouchHeight());
@@ -342,7 +346,7 @@ void test_the_screen_shows_the_level_being_set() {
 
   tapNightStep(1);
   TEST_ASSERT_EQUAL(8, f->backlight.percent());
-  TEST_ASSERT_TRUE(shows("8%"));
+  assertShows("8%");
   tapDayStep(8);
   TEST_ASSERT_EQUAL(100, f->backlight.percent());
   MemoryScreen::wait(5000);
@@ -368,7 +372,7 @@ void test_leaving_without_saving_restores_what_was() {
   TEST_ASSERT_EQUAL(80, f->backlight.percent());
 
   tapBrightnessRow();
-  TEST_ASSERT_TRUE(shows("80%"));
+  assertShows("80%");
   tapDayStep(0);
   MemoryScreen::wait(121 * 1000);
 
@@ -404,10 +408,143 @@ void test_levels_that_cannot_be_saved_are_said_so() {
   tapSave();
 
   TEST_ASSERT_TRUE(f->setup->isOpen());
-  TEST_ASSERT_TRUE(shows("Could not save, the brightness is unchanged"));
+  assertShows("Could not save, the brightness is unchanged");
   assertImage("brightness_save_failed");
   tapBack();
   TEST_ASSERT_EQUAL(80, f->backlight.percent());
+}
+
+// The last row: it takes a scroll to see all of it.
+static void tapNightHoursRow() {
+  MemoryScreen::drag(240, 250, 150);
+  MemoryScreen::wait(200);
+  MemoryScreen::tap(240, 296);
+  MemoryScreen::wait(200);
+}
+
+static void openNightHours() {
+  openSettings();
+  tapNightHoursRow();
+}
+
+static void tap(int x, int y) {
+  MemoryScreen::tap(x, y);
+  MemoryScreen::wait(50);
+}
+static void toggleNightHours() { tap(240, 78); }
+static void earlierStart() { tap(312, 130); }
+static void laterStart() { tap(440, 130); }
+static void earlierEnd() { tap(312, 182); }
+static void laterEnd() { tap(440, 182); }
+
+// The drag starts on a row, which must not open.
+void test_the_settings_scroll_to_the_last_row_without_opening_one() {
+  startAt(NOW);
+  openSettings();
+
+  MemoryScreen::drag(240, 250, 150);
+  MemoryScreen::wait(200);
+
+  assertShows("Settings");
+  assertShows("Night Hours");
+  assertImage("settings_scrolled");
+}
+
+void test_night_hours_show_start_and_end() {
+  startAt(NOW);
+  openSettings();
+  assertShows("22:00 to 07:00");
+  tapNightHoursRow();
+
+  assertShows("On");
+  assertShows("22:00");
+  assertShows("07:00");
+  assertImage("night_hours");
+  TEST_ASSERT_GREATER_OR_EQUAL_INT(44, MemoryScreen::smallestTouchHeight());
+}
+
+void test_start_and_end_move_by_half_an_hour_across_midnight() {
+  startAt(NOW);
+  openNightHours();
+
+  earlierStart();
+  assertShows("21:30");
+  for (int i = 0; i < 5; i++) laterStart();
+  assertShows("00:00");
+  earlierStart();
+  assertShows("23:30");
+  laterEnd();
+  assertShows("07:30");
+}
+
+// Equal times could mean all day or never: a step goes past the other one.
+void test_start_and_end_cannot_be_the_same() {
+  Settings stored = storedSettings();
+  stored.display.nightHours = {true, 6 * 60 + 30, 7 * 60};
+  startAt(NOW, stored);
+  openNightHours();
+
+  laterStart();
+  assertShows("07:30");
+  earlierStart();
+  assertShows("06:30");
+  earlierEnd();
+  assertShows("06:00");
+}
+
+void test_night_hours_turned_off_never_dim() {
+  startAt(NOW);
+  openNightHours();
+
+  toggleNightHours();
+  assertShows("Off");
+  TEST_ASSERT_FALSE(shows("22:00"));
+  assertImage("night_hours_off");
+  tapSave();
+  moveClockTo(at(23, 0));
+  MemoryScreen::wait(31 * 1000);
+
+  TEST_ASSERT_EQUAL(80, f->backlight.percent());
+  openSettings();
+  assertShows("Off");
+}
+
+void test_saved_night_hours_are_used() {
+  startAt(NOW);
+  openNightHours();
+  for (int i = 0; i < 14; i++) earlierStart();  // 15:00
+
+  tapSave();
+  TEST_ASSERT_FALSE(f->setup->isOpen());
+  TEST_ASSERT_EQUAL(15 * 60, f->settings.load().display.nightHours.start);
+  moveClockTo(at(15, 0));
+  MemoryScreen::wait(31 * 1000);
+
+  TEST_ASSERT_EQUAL(20, f->backlight.percent());
+}
+
+void test_leaving_keeps_the_old_night_hours() {
+  startAt(NOW);
+  openNightHours();
+  toggleNightHours();
+
+  tapBack();
+  assertShows("22:00 to 07:00");
+  TEST_ASSERT_TRUE(f->settings.load().display.nightHours.on);
+}
+
+void test_night_hours_that_cannot_be_saved_are_said_so() {
+  startAt(NOW);
+  openNightHours();
+  laterStart();
+  f->backend.broken = true;
+
+  tapSave();
+
+  assertShows("Could not save, Night Hours are unchanged");
+  assertImage("night_hours_save_failed");
+  tapBack();
+  assertShows("22:00 to 07:00");
 }
 
 int main() {
@@ -432,5 +569,13 @@ int main() {
   RUN_TEST(test_leaving_without_saving_restores_what_was);
   RUN_TEST(test_saved_levels_are_kept_and_used);
   RUN_TEST(test_levels_that_cannot_be_saved_are_said_so);
+  RUN_TEST(test_the_settings_scroll_to_the_last_row_without_opening_one);
+  RUN_TEST(test_night_hours_show_start_and_end);
+  RUN_TEST(test_start_and_end_move_by_half_an_hour_across_midnight);
+  RUN_TEST(test_start_and_end_cannot_be_the_same);
+  RUN_TEST(test_night_hours_turned_off_never_dim);
+  RUN_TEST(test_saved_night_hours_are_used);
+  RUN_TEST(test_leaving_keeps_the_old_night_hours);
+  RUN_TEST(test_night_hours_that_cannot_be_saved_are_said_so);
   return UNITY_END();
 }
