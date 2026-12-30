@@ -13,18 +13,14 @@ static std::string oversizedDocument() {
          R"("ddb:920S41: :H:j26"], "platforms": [], "wifiSsid": "home"})";
 }
 
-static Settings storedSettings() {
-  return Settings{{"de:09162:6", {"ddb:920S9: :H:j26"}, {"9"}}, "old", "stored secret"};
-}
-
-static Settings decodeOrFail(const std::string& json, const Settings& stored) {
-  SettingsResult result = decodeSettings(json, stored);
+static Settings decodeOrFail(const std::string& json) {
+  SettingsResult result = decodeSettings(json);
   TEST_ASSERT_TRUE_MESSAGE(std::holds_alternative<Settings>(result), json.c_str());
   return std::get<Settings>(result);
 }
 
 static void assertRejected(const std::string& json) {
-  SettingsResult result = decodeSettings(json, storedSettings());
+  SettingsResult result = decodeSettings(json);
   TEST_ASSERT_TRUE_MESSAGE(std::holds_alternative<SettingsError>(result), json.c_str());
 }
 
@@ -33,8 +29,7 @@ void tearDown() {}
 
 void test_decodes_settings_with_password() {
   Settings settings = decodeOrFail(
-      R"({"stationId": "de:09162:2", "routeDirectionIds": ["ddb:920S1: :H:j26", "ddb:920S1: :R:j26"], "platforms": ["1", "2"], "wifiSsid": "home", "wifiPassword": "correct horse"})",
-      storedSettings());
+      R"({"stationId": "de:09162:2", "routeDirectionIds": ["ddb:920S1: :H:j26", "ddb:920S1: :R:j26"], "platforms": ["1", "2"], "wifiSsid": "home", "wifiPassword": "correct horse"})");
   TEST_ASSERT_EQUAL_STRING("de:09162:2", settings.boardSelection.stationId.c_str());
   TEST_ASSERT_EQUAL(2, settings.boardSelection.routeDirectionIds.size());
   TEST_ASSERT_EQUAL_STRING("ddb:920S1: :R:j26",
@@ -45,22 +40,31 @@ void test_decodes_settings_with_password() {
   TEST_ASSERT_EQUAL_STRING("correct horse", settings.wifiPassword.c_str());
 }
 
-void test_missing_password_keeps_stored_password() {
+void test_without_a_password_the_network_is_open() {
   Settings settings = decodeOrFail(
-      R"({"stationId": "de:09162:6", "routeDirectionIds": [], "platforms": [], "wifiSsid": "office"})",
-      storedSettings());
-  TEST_ASSERT_EQUAL_STRING("de:09162:6", settings.boardSelection.stationId.c_str());
-  TEST_ASSERT_EQUAL(0, settings.boardSelection.routeDirectionIds.size());
-  TEST_ASSERT_EQUAL(0, settings.boardSelection.platforms.size());
-  TEST_ASSERT_EQUAL_STRING("office", settings.wifiSsid.c_str());
-  TEST_ASSERT_EQUAL_STRING("stored secret", settings.wifiPassword.c_str());
+      R"({"stationId": "de:09162:6", "routeDirectionIds": [], "platforms": [], "wifiSsid": "cafe"})");
+  TEST_ASSERT_EQUAL_STRING("cafe", settings.wifiSsid.c_str());
+  TEST_ASSERT_EQUAL_STRING("", settings.wifiPassword.c_str());
 }
 
-void test_empty_password_keeps_stored_password() {
-  Settings settings = decodeOrFail(
-      R"({"stationId": "de:09162:6", "routeDirectionIds": [], "platforms": [], "wifiSsid": "office", "wifiPassword": ""})",
-      storedSettings());
-  TEST_ASSERT_EQUAL_STRING("stored secret", settings.wifiPassword.c_str());
+// Between the WiFi and the Station of a first start.
+void test_wifi_without_a_station_is_kept() {
+  const Settings decoded = decodeOrFail(encodeSettings({{}, "home", "correct horse"}));
+  TEST_ASSERT_EQUAL_STRING("", decoded.boardSelection.stationId.c_str());
+  TEST_ASSERT_EQUAL_STRING("home", decoded.wifiSsid.c_str());
+  TEST_ASSERT_EQUAL_STRING("correct horse", decoded.wifiPassword.c_str());
+}
+
+// A network's name is any 32 bytes, and a password any printable ASCII.
+void test_any_network_name_and_password_round_trip() {
+  const std::string name = "\xff\xc0\x01\n\t\r\"\\/ caf\xc3\xa9 \x7f\x80 0123456789abc";
+  std::string password;
+  for (char c = ' '; c < ' ' + 63; c++) password += c;
+  for (const std::string& secret : {password, std::string("_`abcdefghijklmnopqrstuvwxyz{|}~")}) {
+    const Settings decoded = decodeOrFail(encodeSettings({{}, name, secret}));
+    TEST_ASSERT_EQUAL_STRING(name.c_str(), decoded.wifiSsid.c_str());
+    TEST_ASSERT_EQUAL_STRING(secret.c_str(), decoded.wifiPassword.c_str());
+  }
 }
 
 void test_rejects_malformed_json() {
@@ -69,8 +73,8 @@ void test_rejects_malformed_json() {
 
 void test_rejects_oversized_document() { assertRejected(oversizedDocument()); }
 
-void test_rejects_missing_station() {
-  assertRejected(R"({"routeDirectionIds": [], "platforms": [], "wifiSsid": "home"})");
+void test_rejects_missing_network() {
+  assertRejected(R"({"stationId": "de:09162:2", "routeDirectionIds": [], "platforms": []})");
 }
 
 void test_rejects_wrong_type() {
@@ -82,9 +86,8 @@ void test_rejects_document_that_is_not_an_object() { assertRejected(R"(["de:0916
 
 void test_encoded_settings_round_trip_with_password() {
   Settings settings = decodeOrFail(
-      R"({"stationId": "de:09162:2", "routeDirectionIds": ["ddb:920S1: :H:j26", "ddb:920S1: :R:j26"], "platforms": ["1", "2"], "wifiSsid": "home", "wifiPassword": "correct horse"})",
-      storedSettings());
-  Settings decoded = decodeOrFail(encodeSettings(settings), storedSettings());
+      R"({"stationId": "de:09162:2", "routeDirectionIds": ["ddb:920S1: :H:j26", "ddb:920S1: :R:j26"], "platforms": ["1", "2"], "wifiSsid": "home", "wifiPassword": "correct horse"})");
+  Settings decoded = decodeOrFail(encodeSettings(settings));
   TEST_ASSERT_EQUAL_STRING("correct horse", decoded.wifiPassword.c_str());
   TEST_ASSERT_EQUAL_STRING("home", decoded.wifiSsid.c_str());
   TEST_ASSERT_EQUAL(2, decoded.boardSelection.routeDirectionIds.size());
@@ -93,11 +96,12 @@ void test_encoded_settings_round_trip_with_password() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_decodes_settings_with_password);
-  RUN_TEST(test_missing_password_keeps_stored_password);
-  RUN_TEST(test_empty_password_keeps_stored_password);
+  RUN_TEST(test_without_a_password_the_network_is_open);
+  RUN_TEST(test_wifi_without_a_station_is_kept);
+  RUN_TEST(test_any_network_name_and_password_round_trip);
   RUN_TEST(test_rejects_malformed_json);
   RUN_TEST(test_rejects_oversized_document);
-  RUN_TEST(test_rejects_missing_station);
+  RUN_TEST(test_rejects_missing_network);
   RUN_TEST(test_rejects_wrong_type);
   RUN_TEST(test_rejects_document_that_is_not_an_object);
   RUN_TEST(test_encoded_settings_round_trip_with_password);
