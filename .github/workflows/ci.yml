@@ -33,6 +33,9 @@ jobs:
         run: scripts/lint.sh
       - name: Run native tests
         run: pio test -e native
+      - name: Test the emulator's virtual parts
+        run: cargo test --locked
+        working-directory: firmware/emulator
       - name: Build simulator
         run: pio run -e simulator
       - name: Build firmware

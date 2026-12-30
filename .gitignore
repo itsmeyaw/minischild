@@ -1,3 +1,7 @@
 .pio/
 firmware/include/config.h
 .worktrees/
+
+# The virtual parts of esp-emu
+firmware/emulator/target/
+*.wasm
