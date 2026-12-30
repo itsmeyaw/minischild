@@ -1,6 +1,7 @@
 .pio/
 __pycache__/
 firmware/include/config.h
+firmware/simulator-settings.json*
 .worktrees/
 
 # Only the public key for updates belongs here, never the private one (see README).
