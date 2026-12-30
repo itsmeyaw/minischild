@@ -82,11 +82,12 @@ void StationScreen::changed() {
 
 void StationScreen::search() {
   waiting_ = false;
-  runner_.run([this, &lookups = lookups_, wanted = wanted_, mine = wanted_->load(),
-               query = query_]() -> JobRunner::Apply {
+  runner_.run([this, &lookups = lookups_, wanted = wanted_, mine = wanted_->load(), query = query_,
+               failed = actions_.failed]() -> JobRunner::Apply {
     // Typing went on while this waited its turn: do not hold up the next search.
     if (*wanted != mine) return [] {};
-    return [this, wanted, mine, result = lookups.searchStations(query)] {
+    return [this, wanted, mine, failed, result = lookups.searchStations(query)] {
+      if (const auto* error = std::get_if<FetchError>(&result)) failed(*error);
       if (*wanted == mine) found(result);
     };
   });

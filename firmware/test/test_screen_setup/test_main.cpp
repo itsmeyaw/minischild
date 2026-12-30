@@ -515,6 +515,39 @@ void test_tells_whether_a_setup_screen_is_open() {
   assertOpen(false);
 }
 
+static std::string loggedError() {
+  const std::optional<FetchError> error = f->setup.takeError();
+  return error ? error->message : "";
+}
+
+void test_a_failed_search_is_handed_over_once_for_the_log() {
+  openStationScreen();
+  search("mari", marienStations());
+  TEST_ASSERT_EQUAL_STRING("", loggedError().c_str());
+
+  f->lookups.answers.insert_or_assign("Mar", FetchError{"HTTP -1: connection refused"});
+  type("<");
+  pause();
+
+  TEST_ASSERT_EQUAL_STRING("HTTP -1: connection refused", loggedError().c_str());
+  TEST_ASSERT_EQUAL_STRING("", loggedError().c_str());
+}
+
+// Typing on or leaving must not hide that a request failed.
+void test_a_failed_search_that_is_no_longer_wanted_is_still_logged() {
+  openStationScreen();
+  f->lookups.answers.insert_or_assign("Mar", FetchError{"offline"});
+  f->runner.holding = true;
+  type("mar");
+  pause();
+  f->runner.start();
+  tapBack();
+
+  f->runner.applyNewest();
+
+  TEST_ASSERT_EQUAL_STRING("offline", loggedError().c_str());
+}
+
 int main() {
   // Munich time, spelt out in the rule so that macOS and Linux agree.
   setenv("TZ", kMunichTimeZone, 1);
@@ -541,5 +574,7 @@ int main() {
   RUN_TEST(test_two_minutes_without_a_touch_return_to_the_board);
   RUN_TEST(test_long_names_fit_the_settings_list_and_the_text_field);
   RUN_TEST(test_tells_whether_a_setup_screen_is_open);
+  RUN_TEST(test_a_failed_search_is_handed_over_once_for_the_log);
+  RUN_TEST(test_a_failed_search_that_is_no_longer_wanted_is_still_logged);
   return UNITY_END();
 }

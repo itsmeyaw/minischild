@@ -55,6 +55,7 @@ class SetupScreens::Screens {
   }
 
   bool isOpen() const { return !lv_obj_is_hidden(page_); }
+  std::optional<FetchError> takeError() { return std::exchange(error_, std::nullopt); }
 
  private:
   // The whole Departure Board as one touch area, and the button that a touch brings up.
@@ -106,7 +107,8 @@ class SetupScreens::Screens {
     station_ = std::make_unique<StationScreen>(
         page_, lookups_, runner_,
         StationScreen::Actions{[this] { showSettings(); },
-                               [this](const Station& station) { return choose(station); }});
+                               [this](const Station& station) { return choose(station); },
+                               [this](const FetchError& error) { error_ = error; }});
   }
 
   bool choose(const Station& station) {
@@ -128,6 +130,7 @@ class SetupScreens::Screens {
   lv_obj_t* header_ = nullptr;  // hides the board's header while the settings button shows
   lv_obj_t* page_ = nullptr;    // the setup screen, over everything
   std::unique_ptr<StationScreen> station_;
+  std::optional<FetchError> error_;
 };
 
 SetupScreens::SetupScreens(SetupLookups& lookups, JobRunner& runner, SettingsStore& settings,
@@ -137,3 +140,5 @@ SetupScreens::SetupScreens(SetupLookups& lookups, JobRunner& runner, SettingsSto
 SetupScreens::~SetupScreens() = default;
 
 bool SetupScreens::isOpen() const { return screens_->isOpen(); }
+
+std::optional<FetchError> SetupScreens::takeError() { return screens_->takeError(); }

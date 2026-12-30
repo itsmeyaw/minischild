@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "board/board_controller.h"
 #include "provider/setup_lookups.h"
@@ -24,6 +25,9 @@ class SetupScreens {
 
   // Whether a setup screen is showing.
   bool isOpen() const;
+
+  // Returns the error of a lookup that failed since the last call, for logging.
+  std::optional<FetchError> takeError();
 
  private:
   class Screens;

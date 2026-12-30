@@ -87,6 +87,9 @@ void loop() {
     }
   }
   lv_timer_handler();
+  if (const std::optional<FetchError> error = setupScreens->takeError()) {
+    Serial.printf("Station search: %s\n", error->message.c_str());
+  }
   logMemoryEveryMinute();
   delay(5);
 }
