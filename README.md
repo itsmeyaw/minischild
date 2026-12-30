@@ -31,7 +31,7 @@ Nothing personal is compiled into the firmware.
    pio run -e fnk0104s -t upload
    ```
 
-2. On the Device's screen, pick your WiFi, type its password, and pick your Station. The Departure Board follows. Both can be changed later: tap the board, then Settings. There you can also choose which Route Directions to show; with none chosen, the board shows all.
+2. On the Device's screen, pick your WiFi, type its password, and pick your Station. The Departure Board follows. Both can be changed later: tap the board, then Settings. There you can also choose which Route Directions and Platforms to show; with none chosen, the board shows all.
 
 3. Run the native tests:
 
