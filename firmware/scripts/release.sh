@@ -1,5 +1,7 @@
 #!/bin/sh
 # The steps of .github/workflows/release.yml, so that they also run on a Mac:
+#   release.sh next               the version that the commits since the last one make
+#   release.sh summary VERSION    what that version brings, as Markdown
 #   release.sh onmain TAG         the commit of the tag is on origin/main
 #   release.sh check TAG          the tag is vX.Y.Z and the public key is there
 #   release.sh build TAG FOLDER   build the firmware of this tag, without the private key
@@ -29,6 +31,47 @@ sha256() {
 size_of() {
   bytes=$(wc -c <"$1") || fail "cannot read $1"
   echo $((bytes))
+}
+
+# The highest vX.Y.Z tag that HEAD builds on, nothing before the first.
+last_version() {
+  tags=$(git tag --merged HEAD --list 'v*') || fail "cannot list the version tags"
+  printf '%s\n' "$tags" | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1
+}
+
+# Conventional Commits: a breaking change is a major version, feat a minor one, the rest a patch.
+next() {
+  last=$(last_version)
+  if [ -z "$last" ]; then
+    echo v1.0.0
+    return
+  fi
+  count=$(git rev-list --count --no-merges "$last..HEAD") || fail "cannot count the commits"
+  [ "$count" -gt 0 ] || fail "no new commits since $last"
+  subjects=$(git log --no-merges --format=%s "$last..HEAD") || fail "cannot read the commits"
+  bodies=$(git log --no-merges --format=%b "$last..HEAD") || fail "cannot read the commits"
+  IFS=. read -r major minor patch <<EOF
+${last#v}
+EOF
+  if printf '%s\n' "$subjects" | grep -qE '^[a-zA-Z]+(\([^)]*\))?!:' ||
+    printf '%s\n' "$bodies" | grep -qE '^BREAKING[ -]CHANGE: '; then
+    echo "v$((major + 1)).0.0"
+  elif printf '%s\n' "$subjects" | grep -qE '^feat(\([^)]*\))?:'; then
+    echo "v$major.$((minor + 1)).0"
+  else
+    echo "v$major.$minor.$((patch + 1))"
+  fi
+}
+
+summary() {
+  last=$(last_version)
+  commit=$(git rev-parse HEAD) || fail "no commit to release"
+  log=$(git log --no-merges --format='%h %s' "${last:+$last..}HEAD") || fail "cannot read the commits"
+  printf '## Publish %s\n\n- Commit: %s\n- Version before: %s\n\nCommits since then:\n\n' \
+    "$1" "$commit" "${last:-none, this is the first}"
+  # Anyone with a merged PR chooses these lines. Indented they are code, whatever is in them;
+  # a carriage return would start a new line.
+  printf '%s\n' "$log" | LC_ALL=C tr '\r' ' ' | LC_ALL=C cut -b 1-200 | LC_ALL=C sed 's/^/    /'
 }
 
 # Stops a mistake. A tagged commit that changes this script gets past it: see README.
@@ -126,6 +169,6 @@ publish() {
 }
 
 case ${1:-} in
-  onmain | check | build | size | sign | verify | publish) "$@" ;;
+  next | summary | onmain | check | build | size | sign | verify | publish) "$@" ;;
   *) fail "usage: see the top of scripts/release.sh" ;;
 esac

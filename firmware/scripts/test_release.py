@@ -59,10 +59,10 @@ class Release(unittest.TestCase):
     def git(self, *args):
         identity = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
         identity += ["-c", "tag.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-        subprocess.run(["git", *identity, *args], cwd=self.root, check=True)
+        return subprocess.check_output(["git", *identity, *args], cwd=self.root, text=True).strip()
 
-    def commit(self):
-        self.git("commit", "-qm", "c", "--allow-empty")
+    def commit(self, message="c"):
+        self.git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m", message)
 
     def tag_beside_main(self):
         self.commit()
@@ -138,6 +138,92 @@ class Release(unittest.TestCase):
         with open(os.path.join(self.root, "big.bin"), "ab") as file:
             file.write(b"x")
         self.assert_fails(self.release("size", "big.bin"), "does not fit")
+
+    def history(self, *messages, tag="v1.2.3"):
+        """A released commit, and one commit per message after it."""
+        self.git("tag", "-d", "v1.2.3", "v1.9.0")
+        if tag:
+            self.git("tag", tag)
+        for message in messages:
+            self.commit(message)
+
+    def assert_next(self, version):
+        result = self.release("next")
+        self.assert_ok(result)
+        self.assertEqual(result.stdout, version + "\n")
+
+    def test_the_commits_since_the_last_version_name_the_next_one(self):
+        for messages, version in (
+            (["fix: a"], "v1.2.4"),
+            (["docs: a", "Update README"], "v1.2.4"),
+            (["fix: a", "feat: b", "fix: c"], "v1.3.0"),
+            (["feat(view): a"], "v1.3.0"),
+            (["feature: a", "fix: feat: b", 'Revert "feat!: c"'], "v1.2.4"),
+            (["feat!: a"], "v2.0.0"),
+            (["fix(mvv)!: a", "feat: b"], "v2.0.0"),
+            (["fix: a\n\nBREAKING CHANGE: b"], "v2.0.0"),
+            (["fix: a\n\nbody\n\nBREAKING-CHANGE: b"], "v2.0.0"),
+            (["docs: a\n\nThis is no BREAKING CHANGE: at all"], "v1.2.4"),
+        ):
+            with self.subTest(messages):
+                self.setUp()
+                self.history(*messages)
+                self.assert_next(version)
+
+    def test_the_first_version_is_1_0_0(self):
+        self.history("feat!: a", tag=None)
+        self.git("tag", "companion-app-final")
+        self.assert_next("v1.0.0")
+
+    def test_only_version_tags_on_the_way_here_count(self):
+        self.history("fix: a", tag="v1.9.0")
+        self.git("tag", "v1.10.0")
+        for tag in ("v2.0.0-rc1", "v3.0", "v4.0.0.1", "companion-app-final"):
+            self.git("tag", tag)
+        self.commit("fix: b")
+        self.git("checkout", "-qb", "beside", "HEAD~1")
+        self.commit("fix: beside")
+        self.git("tag", "v9.0.0")
+        self.git("checkout", "-q", "-")
+        self.assert_next("v1.10.1")
+
+    def test_a_merge_is_no_change_but_what_it_brings_is(self):
+        self.history()
+        self.git("checkout", "-qb", "topic")
+        self.commit("fix: a")
+        self.git("checkout", "-q", "-")
+        self.git("merge", "-q", "--no-ff", "-m", "feat!: merge", "topic")
+        self.assert_next("v1.2.4")
+
+    def test_without_new_commits_there_is_no_next_version(self):
+        self.history()
+        self.assert_fails(self.release("next"), "no new commits since v1.2.3")
+
+    def test_the_summary_names_version_commit_and_changes(self):
+        self.history("fix: a", "feat: b")
+        result = self.release("summary", "v1.3.0")
+        self.assert_ok(result)
+        head = self.git("rev-parse", "HEAD")
+        for line in ("## Publish v1.3.0", "Commit: " + head, "Version before: v1.2.3"):
+            self.assertIn(line, result.stdout)
+        self.assertRegex(result.stdout, r"\n    \w+ feat: b\n    \w+ fix: a\n$")
+
+    def test_the_first_summary_lists_all_commits(self):
+        self.history("fix: a", tag=None)
+        result = self.release("summary", "v1.0.0")
+        self.assert_ok(result)
+        self.assertIn("Version before: none", result.stdout)
+        self.assertRegex(result.stdout, r"\n    \w+ fix: a\n    \w+ c\n$")
+
+    def test_a_commit_subject_stays_inside_its_code_block(self):
+        self.history("```\r# out <img src=x> $(touch owned) `touch owned`\n# still the subject")
+        result = self.release("summary", "v1.2.4")
+        self.assert_ok(result)
+        changes = result.stdout.split("Commits since then:\n\n")[1]
+        self.assertNotIn("\r", changes)
+        for line in changes.splitlines():
+            self.assertTrue(line.startswith("    "), line)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "owned")))
 
     def test_the_signed_manifest_names_version_size_and_checksum(self):
         self.assert_ok(self.sign())
