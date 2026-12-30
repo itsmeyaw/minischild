@@ -15,6 +15,7 @@
 #include "settings/nvs_settings_backend.h"
 #include "settings/settings_store.h"
 #include "setup.h"
+#include "update_key.h"
 #include "util/thread_runner.h"
 #include "view/touchscreen/touchscreen_board_view.h"
 
@@ -54,6 +55,7 @@ void logMemoryEveryMinute() {
 void setup() {
   Serial.begin(115200);
   Serial.printf("Minischild firmware %s\n", FIRMWARE_VERSION);
+  Serial.printf("Public key for updates:\n%s", *kUpdatePublicKey ? kUpdatePublicKey : "none\n");
   // The clock keeps the time over a restart, the time zone does not.
   setenv("TZ", kMunichTimeZone, 1);
   tzset();
