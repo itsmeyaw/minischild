@@ -6,6 +6,7 @@
 #include <variant>
 
 #include "provider/departure_provider.h"
+#include "provider/mvv/station_name.h"
 
 using StopNameResult = std::variant<std::string, FetchError>;
 
@@ -13,9 +14,9 @@ inline StopNameResult toStopName(JsonObjectConst root, const std::string& statio
   for (JsonObjectConst location : root["locations"].as<JsonArrayConst>()) {
     if (stationId == (location["id"] | "")) {
       for (JsonObjectConst stop : location["assignedStops"].as<JsonArrayConst>()) {
-        if (stationId == (stop["id"] | "")) return std::string(stop["name"] | "");
+        if (stationId == (stop["id"] | "")) return mvvStationName(stop["name"] | "");
       }
-      return std::string(location["name"] | "");
+      return mvvStationName(location["name"] | "");
     }
   }
   return FetchError{"MVV: no stop named " + stationId};

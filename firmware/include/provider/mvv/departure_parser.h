@@ -12,6 +12,7 @@
 
 #include "provider/departure_provider.h"
 #include "provider/mvv/route_name.h"
+#include "provider/mvv/station_name.h"
 
 inline bool sameDeparture(const Departure& a, const Departure& b) {
   return a.scheduledDepartureTime == b.scheduledDepartureTime &&
@@ -67,7 +68,7 @@ inline FetchResult toDepartureBoard(JsonObjectConst root, time_t now) {
   if (*error) return FetchError{std::string("MVV: ") + error};
   DepartureBoard board;
   board.timestamp = now;
-  board.stopName = root["departures"][0]["station"]["name"] | "";
+  board.stopName = mvvStationName(root["departures"][0]["station"]["name"] | "");
   std::vector<Departure>& known = board.departures;
   for (JsonObjectConst dep : root["departures"].as<JsonArrayConst>()) {
     const std::optional<Departure> d = toDeparture(dep);
