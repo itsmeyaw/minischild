@@ -25,8 +25,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - name: Install SDL2 for the simulator
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Install SDL2 and libcurl for the simulator
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libcurl4-openssl-dev
       - name: Install PlatformIO Core
         run: pip install --upgrade platformio
       - name: Lint
