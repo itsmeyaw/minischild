@@ -73,11 +73,16 @@ void textButton(lv_obj_t* parent, const lv_point_t& at, const Style& style, cons
 // The arrow back, at the top left of a setup screen.
 void backButton(lv_obj_t* parent, std::function<void()> back);
 
+constexpr int32_t kCheckSize = 24;
+
+// Fills a box of kCheckSize square to show whether its row is chosen.
+void showCheck(lv_obj_t* mark, bool chosen);
+
 // An area given by its top left corner and size.
 lv_area_t areaOf(int32_t x, int32_t y, int32_t width, int32_t height);
 
 // The line icons of the design, on their 24x24 grid with its top left corner at x, y.
-enum class Icon { Back, Clear, Delete };
+enum class Icon { Back, Check, Clear, Delete };
 void icon(lv_obj_t* parent, Icon which, int32_t x, int32_t y, uint32_t color);
 
 }  // namespace widgets

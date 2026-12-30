@@ -27,8 +27,10 @@ class FakeProvider : public DepartureProvider {
   std::string station = "Marienplatz";
   bool offline = false;
   std::vector<BoardSelection> selections;
+  int fetches = 0;
 
   FetchResult fetch() override {
+    fetches++;
     if (offline) return FetchError{"offline"};
     const Departure departure{"U3",        "Moosach", "1", NOW + 120, ScheduleRelationship::NoData,
                               std::nullopt};
@@ -56,8 +58,12 @@ class FakeLookups : public SetupLookups {
     return std::vector<Station>{};
   }
 
-  RouteDirectionListResult routeDirections(const std::string& /*stationId*/) override {
-    return std::vector<RouteDirection>{};
+  RouteDirectionListResult directions = std::vector<RouteDirection>{};
+  std::vector<std::string> askedFor;  // Station IDs
+
+  RouteDirectionListResult routeDirections(const std::string& stationId) override {
+    askedFor.push_back(stationId);
+    return directions;
   }
 };
 
@@ -1110,6 +1116,270 @@ void test_a_first_start_that_cannot_save_stays_at_wifi() {
   TEST_ASSERT_FALSE(f->setup->keepsNetwork());
 }
 
+static std::vector<RouteDirection> marienDirections() {
+  return {{"ddb:920S1: :H", "S1", "Leuchtenbergring"},
+          {"ddb:920S1: :R", "S1", "Flughafen M\u00fcnchen"},
+          {"ddb:920S2:A:H", "S2", "Erding"},
+          {"ddb:920S2:A:R", "S2", "Petershausen"},
+          {"swm:010U3:G:H", "U3", "F\u00fcrstenried West"},
+          {"swm:010U3:G:R", "U3", "Moosach"},
+          {"swm:010U6:G:H", "U6", "Klinikum Gro\u00dfhadern"},
+          {"swm:010U6:G:R", "U6", "Garching-Forschungszentrum"}};
+}
+
+static const char* const kNoneChosen = "None chosen, so the board shows all";
+static const char* const kOneChosen = "1 chosen, the board shows only that one";
+static const char* const kTwoChosen = "2 chosen, the board shows only these";
+
+// The third row of the settings, the rows of the list, and Save or Retry beside the title.
+static void tapRouteSetting() { MemoryScreen::tap(240, 182); }
+static void tapDirection(int index) { MemoryScreen::tap(240, 106 + 44 * index); }
+static void tapSave() { MemoryScreen::tap(404, 26); }
+
+static void openRouteDirections(std::vector<std::string> saved = {"ddb:920S1: :H"}) {
+  Settings settings = storedSettings();
+  settings.boardSelection.routeDirectionIds = std::move(saved);
+  TEST_ASSERT_TRUE(f->settings.save(settings));
+  f->lookups.directions = marienDirections();
+  openSettings();
+  tapRouteSetting();
+}
+
+static std::string savedRouteDirections() {
+  std::string all;
+  for (const std::string& id : f->settings.load().boardSelection.routeDirectionIds) {
+    all += id + "|";
+  }
+  return all;
+}
+
+void test_the_settings_say_how_many_route_directions_are_chosen() {
+  openSettings();
+  assertShows("Route Directions");
+  assertShows("1 chosen");
+  tapBack();
+
+  Settings settings = storedSettings();
+  settings.boardSelection.routeDirectionIds.clear();
+  f->settings.save(settings);
+  openSettings();
+
+  assertShows("All");
+}
+
+void test_route_directions_are_listed_by_route_with_the_chosen_one_marked() {
+  openRouteDirections();
+
+  TEST_ASSERT_EQUAL_STRING("de:09162:2", f->lookups.askedFor.at(0).c_str());
+  const std::string shown = joined();
+  TEST_ASSERT_TRUE_MESSAGE(
+      shown.find("|S1|Leuchtenbergring|S1|Flughafen M\u00fcnchen|S2|Erding|") != std::string::npos,
+      shown.c_str());
+  assertShows(kOneChosen);
+  assertImage("routes");
+  tapBack();
+  assertShows("Settings");
+}
+
+void test_none_chosen_means_all_and_the_screen_says_so() {
+  openRouteDirections({});
+
+  assertShows(kNoneChosen);
+  assertImage("routes_none");
+}
+
+void test_saving_changes_the_board_at_once_and_nothing_else() {
+  openRouteDirections();
+  const int fetches = f->provider.fetches;
+
+  tapDirection(4);
+  assertShows(kTwoChosen);
+  assertImage("routes_two");
+  tapSave();
+  f->controller.tick();
+  MemoryScreen::wait(50);
+
+  TEST_ASSERT_EQUAL_STRING("ddb:920S1: :H|swm:010U3:G:H|", savedRouteDirections().c_str());
+  const Settings saved = f->settings.load();
+  TEST_ASSERT_EQUAL_STRING("de:09162:2", saved.boardSelection.stationId.c_str());
+  TEST_ASSERT_EQUAL_STRING("1", saved.boardSelection.platforms.at(0).c_str());
+  assertStored("home", "secret123");
+  TEST_ASSERT_EQUAL(2, f->provider.selections.at(0).routeDirectionIds.size());
+  TEST_ASSERT_EQUAL(fetches + 1, f->provider.fetches);
+  assertHides("Settings");
+  assertShows("Moosach");
+  openSettings();
+  assertShows("2 chosen");
+}
+
+void test_unchoosing_the_last_one_saves_all() {
+  openRouteDirections();
+
+  tapDirection(0);
+  assertShows(kNoneChosen);
+  tapSave();
+
+  TEST_ASSERT_EQUAL_STRING("", savedRouteDirections().c_str());
+  TEST_ASSERT_TRUE(f->provider.selections.at(0).routeDirectionIds.empty());
+}
+
+void test_a_saved_id_with_a_timetable_year_is_the_same_route_direction() {
+  openRouteDirections({"ddb:920S1: :H:j26"});
+
+  assertShows(kOneChosen);
+  assertHides("Save removes it.");
+  tapSave();
+
+  TEST_ASSERT_EQUAL_STRING("ddb:920S1: :H|", savedRouteDirections().c_str());
+}
+
+void test_a_chosen_route_direction_that_mvv_no_longer_lists_is_told_and_removed() {
+  openRouteDirections({"swm:099X9:G:H", "ddb:920S1: :H"});
+
+  assertShows("MVV no longer lists 1 of those you chose.");
+  assertShows("Save removes it.");
+  assertShows(kOneChosen);
+  assertImage("routes_gone");
+  tapBack();
+  TEST_ASSERT_EQUAL_STRING("swm:099X9:G:H|ddb:920S1: :H|", savedRouteDirections().c_str());
+
+  tapRouteSetting();
+  tapSave();
+  TEST_ASSERT_EQUAL_STRING("ddb:920S1: :H|", savedRouteDirections().c_str());
+}
+
+void test_when_mvv_lists_none_of_the_chosen_saving_shows_all() {
+  openRouteDirections({"swm:099X9:G:H", "swm:099X8:G:H"});
+
+  assertShows("MVV no longer lists 2 of those you chose.");
+  assertShows("Save removes them.");
+  assertShows(kNoneChosen);
+  tapSave();
+
+  TEST_ASSERT_EQUAL_STRING("", savedRouteDirections().c_str());
+}
+
+void test_says_that_it_is_loading_route_directions() {
+  f->runner.holding = true;
+  openRouteDirections();
+
+  assertShows("Loading Route Directions\u2026");
+  assertHides("Save");
+  assertImage("routes_loading");
+}
+
+void test_without_a_connection_retry_tries_again() {
+  openSettings();
+  f->lookups.directions = FetchError{"offline"};
+  tapRouteSetting();
+
+  assertShows("No connection, tap Retry to try again");
+  assertHides("Save");
+  assertImage("routes_no_connection");
+  TEST_ASSERT_EQUAL_STRING("offline", loggedError().c_str());
+
+  f->lookups.directions = marienDirections();
+  tapSave();
+  assertShows("Leuchtenbergring");
+  assertShows("Save");
+}
+
+void test_says_that_the_station_has_no_route_directions() {
+  openSettings();
+  tapRouteSetting();
+
+  assertShows("No Route Directions at this Station");
+  assertHides("Save");
+  assertImage("routes_empty");
+}
+
+void test_leaving_route_directions_changes_nothing() {
+  openRouteDirections();
+  tapDirection(1);
+  tapBack();
+  assertShows("1 chosen");
+
+  tapRouteSetting();
+  assertShows(kOneChosen);
+  tapDirection(1);
+  MemoryScreen::wait(121 * 1000);
+
+  assertShows("Moosach");
+  assertHides("Route Directions");
+  TEST_ASSERT_EQUAL_STRING("ddb:920S1: :H|", savedRouteDirections().c_str());
+  TEST_ASSERT_TRUE(f->provider.selections.empty());
+}
+
+void test_route_directions_arriving_after_leaving_change_nothing() {
+  f->runner.holding = true;
+  openRouteDirections();
+  f->runner.start();
+  tapBack();
+  tapStationSetting();
+
+  f->runner.applyNewest();
+
+  assertShows("Station name");
+  assertHides("Leuchtenbergring");
+}
+
+void test_route_directions_of_the_station_left_behind_are_never_shown() {
+  f->runner.holding = true;
+  openRouteDirections();
+  f->runner.start();  // asked for Marienplatz, the answer is still on the way
+  tapBack();
+  Settings settings = storedSettings();
+  settings.boardSelection = {"de:09162:6", {}, {}};
+  f->settings.save(settings);
+  tapRouteSetting();
+
+  f->runner.applyNewest();
+
+  assertShows("Loading Route Directions\u2026");
+  assertHides("Leuchtenbergring");
+  f->runner.start();
+  TEST_ASSERT_EQUAL_STRING("de:09162:6", f->lookups.askedFor.at(1).c_str());
+}
+
+void test_route_directions_that_cannot_be_saved_say_so() {
+  openRouteDirections();
+  f->backend.broken = true;
+  tapDirection(1);
+
+  tapSave();
+
+  assertShows("Could not save, the choice is unchanged");
+  assertImage("routes_save_failed");
+  TEST_ASSERT_EQUAL_STRING("ddb:920S1: :H|", savedRouteDirections().c_str());
+  TEST_ASSERT_TRUE(f->provider.selections.empty());
+  f->backend.broken = false;
+  tapSave();
+  TEST_ASSERT_EQUAL_STRING("ddb:920S1: :H|ddb:920S1: :R|", savedRouteDirections().c_str());
+}
+
+void test_a_long_list_scrolls_without_choosing_and_shortens_long_names() {
+  openRouteDirections({});
+  f->lookups.directions = std::vector<RouteDirection>{};
+  std::vector<RouteDirection> many{
+      {"mvv:1", "SEV RB13", "Taufkirchen, Lilienthalstra\u00dfe \u00fcber Unterhaching Bahnhof"}};
+  for (int i = 2; i <= 38; i++) {
+    many.push_back({"mvv:" + std::to_string(i), "X200", "Stop " + std::to_string(i)});
+  }
+  tapBack();
+  f->lookups.directions = many;
+  tapRouteSetting();
+  assertHides("Stop 38");
+  assertImage("routes_long");
+
+  for (int i = 0; i < 25; i++) MemoryScreen::drag(240, 290, 100);
+
+  assertShows("Stop 38");
+  assertShows(kNoneChosen);
+  assertImage("routes_end");
+  tapDirection(4);
+  assertShows(kOneChosen);
+}
+
 int main() {
   // Munich time, spelt out in the rule so that macOS and Linux agree.
   setenv("TZ", kMunichTimeZone, 1);
@@ -1169,5 +1439,21 @@ int main() {
   RUN_TEST(test_a_first_start_neither_times_out_nor_leads_to_the_board);
   RUN_TEST(test_a_first_start_cut_after_wifi_continues_at_the_station);
   RUN_TEST(test_a_first_start_that_cannot_save_stays_at_wifi);
+  RUN_TEST(test_the_settings_say_how_many_route_directions_are_chosen);
+  RUN_TEST(test_route_directions_are_listed_by_route_with_the_chosen_one_marked);
+  RUN_TEST(test_none_chosen_means_all_and_the_screen_says_so);
+  RUN_TEST(test_saving_changes_the_board_at_once_and_nothing_else);
+  RUN_TEST(test_unchoosing_the_last_one_saves_all);
+  RUN_TEST(test_a_saved_id_with_a_timetable_year_is_the_same_route_direction);
+  RUN_TEST(test_a_chosen_route_direction_that_mvv_no_longer_lists_is_told_and_removed);
+  RUN_TEST(test_when_mvv_lists_none_of_the_chosen_saving_shows_all);
+  RUN_TEST(test_says_that_it_is_loading_route_directions);
+  RUN_TEST(test_without_a_connection_retry_tries_again);
+  RUN_TEST(test_says_that_the_station_has_no_route_directions);
+  RUN_TEST(test_leaving_route_directions_changes_nothing);
+  RUN_TEST(test_route_directions_arriving_after_leaving_change_nothing);
+  RUN_TEST(test_route_directions_of_the_station_left_behind_are_never_shown);
+  RUN_TEST(test_route_directions_that_cannot_be_saved_say_so);
+  RUN_TEST(test_a_long_list_scrolls_without_choosing_and_shortens_long_names);
   return UNITY_END();
 }

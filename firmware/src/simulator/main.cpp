@@ -79,7 +79,7 @@ void run(const std::string& argument) {
     }
     lv_timer_handler();
     if (const std::optional<FetchError> error = setup.takeError()) {
-      std::fprintf(stderr, "Station search: %s\n", error->message.c_str());
+      std::fprintf(stderr, "Setup lookup: %s\n", error->message.c_str());
     }
     SDL_Delay(5);
   }

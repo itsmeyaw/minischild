@@ -125,9 +125,20 @@ void backButton(lv_obj_t* parent, std::function<void()> back) {
   icon(tappable(parent, areaOf(0, 4, 48, 44), std::move(back)), Icon::Back, 12, 10, kDim);
 }
 
+void showCheck(lv_obj_t* mark, bool chosen) {
+  lv_obj_clean(mark);
+  lv_obj_set_style_radius(mark, 4, LV_PART_MAIN);
+  lv_obj_set_style_border_width(mark, 2, LV_PART_MAIN);
+  lv_obj_set_style_border_color(mark, colorOf(chosen ? kText : kDim), LV_PART_MAIN);
+  fill(mark, chosen ? kText : kGround);
+  // The border moves the children in by its width.
+  if (chosen) icon(mark, Icon::Check, -2, -2, kGround);
+}
+
 void icon(lv_obj_t* parent, Icon which, int32_t x, int32_t y, uint32_t color) {
   // LVGL keeps a pointer to the points.
   static const lv_point_precise_t back[] = {{15, 5}, {8, 12}, {15, 19}};
+  static const lv_point_precise_t check[] = {{6, 12}, {10, 16}, {18, 8}};
   static const lv_point_precise_t slash[] = {{7, 7}, {17, 17}};
   static const lv_point_precise_t backslash[] = {{17, 7}, {7, 17}};
   static const lv_point_precise_t outline[] = {{9, 6}, {20, 6}, {20, 18}, {9, 18}, {3, 12}, {9, 6}};
@@ -137,6 +148,9 @@ void icon(lv_obj_t* parent, Icon which, int32_t x, int32_t y, uint32_t color) {
   switch (which) {
     case Icon::Back:
       stroke(parent, back, 3, at, color);
+      break;
+    case Icon::Check:
+      stroke(parent, check, 3, at, color);
       break;
     case Icon::Clear:
       stroke(parent, slash, 2, at, color);
