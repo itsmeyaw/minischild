@@ -10,7 +10,8 @@
 
 #include "settings/settings.h"
 
-constexpr size_t kMaxSettingsDocumentSize = 512;
+// An NVS string holds 4000 bytes, and needs that much free in one page.
+constexpr size_t kMaxSettingsDocumentSize = 3500;
 constexpr size_t kMaxWifiSsidSize = 32;
 constexpr size_t kMaxWifiPasswordSize = 64;
 
@@ -44,7 +45,7 @@ inline std::string serialize(const JsonDocument& doc) {
 }  // namespace settings_codec
 
 inline SettingsResult decodeSettings(std::string_view json) {
-  if (json.size() > kMaxSettingsDocumentSize) return SettingsError{"settings over 512 bytes"};
+  if (json.size() > kMaxSettingsDocumentSize) return SettingsError{"settings over 3500 bytes"};
   JsonDocument doc;
   if (deserializeJson(doc, json)) return SettingsError{"settings are not JSON"};
   auto root = doc.as<JsonObjectConst>();

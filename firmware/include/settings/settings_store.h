@@ -7,6 +7,7 @@
 
 #include "settings/settings.h"
 #include "settings/settings_codec.h"
+#include "util/wipe.h"
 
 // Raw non-volatile storage of the one settings document.
 class SettingsBackend {
@@ -32,7 +33,15 @@ class SettingsStore {
     return std::get<Settings>(result);
   }
 
-  bool save(const Settings& settings) { return backend_.write(encodeSettings(settings)); }
+  // False also for settings that would not load again, as that would look like a new Device.
+  bool save(const Settings& settings) {
+    const std::string document = encodeSettings(settings);
+    SettingsResult loaded = decodeSettings(document);
+    auto* readable = std::get_if<Settings>(&loaded);
+    if (!readable) return false;
+    wipe(readable->wifiPassword);
+    return backend_.write(document);
+  }
 
  private:
   SettingsBackend& backend_;

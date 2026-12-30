@@ -75,8 +75,38 @@ void test_failed_save_reports_false() {
   TEST_ASSERT_FALSE(backend.stored.has_value());
 }
 
+// Settings with count Route Directions of 19 bytes each.
+static Settings manyRouteDirections(int count) {
+  Settings settings = storedSettings();
+  settings.boardSelection.routeDirectionIds.assign(count, "ddb:920S1: :H:j26");
+  return settings;
+}
+
+// A big Station's Route Directions take far more than the 512 bytes once allowed.
+void test_what_is_saved_loads_again() {
+  FakeBackend backend;
+  SettingsStore store(backend, defaultSettings());
+  TEST_ASSERT_TRUE(store.save(manyRouteDirections(150)));
+  TEST_ASSERT_GREATER_THAN(3000, backend.stored->size());
+  TEST_ASSERT_EQUAL(150, store.load().boardSelection.routeDirectionIds.size());
+}
+
+void test_settings_that_would_not_load_are_not_saved() {
+  FakeBackend backend;
+  SettingsStore store(backend, defaultSettings());
+  TEST_ASSERT_TRUE(store.save(storedSettings()));
+
+  TEST_ASSERT_FALSE(store.save(manyRouteDirections(200)));
+  TEST_ASSERT_FALSE(store.save({storedSettings().boardSelection, "", ""}));
+
+  TEST_ASSERT_EQUAL(1, backend.writes.size());
+  TEST_ASSERT_EQUAL_STRING("de:09162:6", store.load().boardSelection.stationId.c_str());
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_what_is_saved_loads_again);
+  RUN_TEST(test_settings_that_would_not_load_are_not_saved);
   RUN_TEST(test_loads_defaults_when_nothing_stored);
   RUN_TEST(test_loads_stored_settings_over_defaults);
   RUN_TEST(test_loads_defaults_when_stored_document_is_corrupt);
