@@ -12,8 +12,9 @@
 #include "provider/departure_provider.h"
 #include "view/board_view.h"
 
-constexpr time_t kStaleLimit = 10 * 60;  // last good board older than this → No connection
-constexpr int kFullRefreshEvery = 30;    // every 30th render is Refresh::Full
+constexpr int kFullRefreshEvery = 30;  // every 30th render is Refresh::Full
+constexpr time_t kStaleAfter =
+    3 * 60;  // failed fetches up to this long after the last good one show nothing new
 
 class BoardController {
  public:
@@ -37,14 +38,7 @@ class BoardController {
     }
     Refresh refresh = renders_ % kFullRefreshEvery == 0 ? Refresh::Full : Refresh::Partial;
     renders_++;
-    if (!lastGood_ || now < lastGoodAt_ || now - lastGoodAt_ > kStaleLimit) {
-      lastGood_.reset();
-      view_.renderNoConnection(now, refresh);
-    } else {
-      DepartureBoard board{lastGood_->stopName, lastGood_->timestamp,
-                           selectDepartures(lastGood_->departures, platforms_, now, view_.rows())};
-      view_.render(board, now, error ? std::optional<time_t>(lastGoodAt_) : std::nullopt, refresh);
-    }
+    render(now, error != nullptr, refresh);
     return error ? std::optional<FetchError>(*error) : std::nullopt;
   }
 
@@ -60,6 +54,25 @@ class BoardController {
   }
 
  private:
+  // Shows the last good board on a failed fetch while any of its Departures are still upcoming.
+  void render(time_t now, bool failed, Refresh refresh) {
+    if (!lastGood_ || now < lastGoodAt_) {
+      lastGood_.reset();
+      view_.renderNoConnection(now, refresh);
+      return;
+    }
+    DepartureBoard board{lastGood_->stopName, lastGood_->timestamp,
+                         selectDepartures(lastGood_->departures, platforms_, now, view_.rows())};
+    if (failed && board.departures.empty()) {
+      lastGood_.reset();
+      view_.renderNoConnection(now, refresh);
+      return;
+    }
+    std::optional<time_t> staleSince;
+    if (failed && now - lastGoodAt_ > kStaleAfter) staleSince = lastGoodAt_;
+    view_.render(board, now, staleSince, refresh);
+  }
+
   DepartureProvider& provider_;
   BoardView& view_;
   Clock& clock_;
