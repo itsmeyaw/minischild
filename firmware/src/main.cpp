@@ -11,6 +11,7 @@
 #include "settings/nvs_settings_backend.h"
 #include "settings/settings_store.h"
 #include "setup.h"
+#include "util/job_runner.h"
 
 namespace {
 bool connectWifi(const std::string& ssid, const std::string& password) {
@@ -32,6 +33,8 @@ bool syncClock() {
 
 SystemClock systemClock;
 NvsSettingsBackend settingsBackend;
+// The e-paper Device has nothing to keep responsive while it fetches, and renders once a minute.
+ImmediateRunner runner;
 std::optional<BoardController> controller;
 ConnectionWatchdog watchdog;
 uint32_t lowestMinFreeHeap = UINT32_MAX;
@@ -51,7 +54,7 @@ void setup() {
     Serial.println("WiFi connect failed");
   }
   if (!syncClock()) Serial.println("Clock sync failed");
-  controller.emplace(provider, view, systemClock, settings.boardSelection.platforms);
+  controller.emplace(provider, view, systemClock, runner, settings.boardSelection.platforms);
 }
 
 void loop() {

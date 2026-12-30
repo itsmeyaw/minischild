@@ -56,10 +56,18 @@ void Epaper290BoardView::render(const DepartureBoard& board, time_t now,
   });
 }
 
+void Epaper290BoardView::renderLoading(time_t now, Refresh refresh) {
+  renderMessage("Loading departures", now, refresh);
+}
+
 void Epaper290BoardView::renderNoConnection(time_t now, Refresh refresh) {
+  renderMessage("No connection", now, refresh);
+}
+
+void Epaper290BoardView::renderMessage(const char* message, time_t now, Refresh refresh) {
   paint(refresh, [&] {
     drawHeader("", now, std::nullopt);
-    drawCentered(kMessageBaseline, "No connection");
+    drawCentered(kMessageBaseline, message);
   });
 }
 

@@ -10,6 +10,7 @@
 #include "board/board_selection.h"
 #include "board/clock.h"
 #include "provider/departure_provider.h"
+#include "util/job_runner.h"
 #include "view/board_view.h"
 
 constexpr int kFullRefreshEvery = 30;  // every 30th render is Refresh::Full
@@ -18,59 +19,98 @@ constexpr time_t kStaleAfter =
 
 class BoardController {
  public:
-  BoardController(DepartureProvider& provider, BoardView& view, Clock& clock,
+  // Only the runner's jobs use the provider, so that nothing changes it under a running fetch.
+  BoardController(DepartureProvider& provider, BoardView& view, Clock& clock, JobRunner& runner,
                   std::vector<std::string> platforms)
-      : provider_(provider), view_(view), clock_(clock), platforms_(std::move(platforms)) {}
+      : provider_(provider),
+        view_(view),
+        clock_(clock),
+        runner_(runner),
+        platforms_(std::move(platforms)) {}
 
-  // Fetches and renders on the first tick of each minute (hh:mm:00); call from loop().
-  // Returns the fetch error, if this tick fetched and the fetch failed, so the caller can log it.
+  // On the first tick of each minute (hh:mm:00), starts a fetch unless one is still running and
+  // renders what is known, without waiting. The answer renders again when the runner applies it.
+  // Call from loop(). Returns the error of a fetch that failed since the last tick, for logging.
   std::optional<FetchError> tick() {
     const time_t now = clock_.now();
-    if (lastFetchAt_ && now / 60 == *lastFetchAt_ / 60) {
-      return std::nullopt;
+    if (!lastTickAt_ || now / 60 != *lastTickAt_ / 60) {
+      lastTickAt_ = now;
+      if (!fetching_) startFetch();
+      // Still false if the runner has already applied the answer, which rendered it.
+      if (fetching_) render(now);
     }
-    lastFetchAt_ = now;
-    FetchResult result = provider_.fetch();
-    const FetchError* error = std::get_if<FetchError>(&result);
-    if (!error) {
-      lastGood_ = std::get<DepartureBoard>(std::move(result));
-      lastGoodAt_ = now;
-    }
-    Refresh refresh = renders_ % kFullRefreshEvery == 0 ? Refresh::Full : Refresh::Partial;
-    renders_++;
-    render(now, error != nullptr, refresh);
-    return error ? std::optional<FetchError>(*error) : std::nullopt;
+    return std::exchange(error_, std::nullopt);
   }
 
   // Shows the new Board Selection from the next tick on, fetching it even within the same minute.
-  // Call between ticks, from loop(), so the new Platforms are allocated while no fetch's TLS
-  // buffers are live.
+  // Call from loop(), like tick().
   void select(const BoardSelection& selection) {
-    provider_.select(selection);
+    runner_.run([&provider = provider_, chosen = selection] {
+      provider.select(chosen);
+      return [] {};
+    });
     platforms_ = selection.platforms;
-    lastFetchAt_.reset();
+    selections_++;  // makes the answer of a running fetch count for nothing
+    fetching_ = false;
+    failed_ = false;
+    lastTickAt_.reset();
     lastGood_.reset();
     lastGoodAt_ = 0;
   }
 
  private:
-  // Shows the last good board on a failed fetch while any of its Departures are still upcoming.
-  void render(time_t now, bool failed, Refresh refresh) {
-    if (!lastGood_ || now < lastGoodAt_) {
-      lastGood_.reset();
-      view_.renderNoConnection(now, refresh);
+  void startFetch() {
+    fetching_ = true;
+    runner_.run([this, &provider = provider_, selection = selections_]() -> JobRunner::Apply {
+      return [this, selection, result = provider.fetch()]() mutable {
+        if (selection == selections_) apply(std::move(result));
+      };
+    });
+  }
+
+  void apply(FetchResult result) {
+    const time_t now = clock_.now();
+    fetching_ = false;
+    const FetchError* error = std::get_if<FetchError>(&result);
+    failed_ = error != nullptr;
+    if (error) {
+      error_ = *error;
+    } else {
+      lastGood_ = std::get<DepartureBoard>(std::move(result));
+      lastGoodAt_ = now;
+    }
+    render(now);
+  }
+
+  // Shows the last good board, however old, while any of its Departures are still upcoming.
+  void render(time_t now) {
+    const Refresh refresh = renders_ % kFullRefreshEvery == 0 ? Refresh::Full : Refresh::Partial;
+    renders_++;
+    if (lastGood_ && now < lastGoodAt_) lastGood_.reset();
+    if (!lastGood_) {
+      renderWithoutBoard(now, refresh);
       return;
     }
     DepartureBoard board{lastGood_->stopName, lastGood_->timestamp,
                          selectDepartures(lastGood_->departures, platforms_, now, view_.rows())};
-    if (failed && board.departures.empty() && !mayStayEmpty(*lastGood_, now)) {
+    // Also without a failure: a fetch can hang, and the Mac can sleep.
+    const bool old = now - lastGoodAt_ > kStaleAfter;
+    if ((failed_ || old) && board.departures.empty() && !mayStayEmpty(*lastGood_, now)) {
       lastGood_.reset();
-      view_.renderNoConnection(now, refresh);
+      renderWithoutBoard(now, refresh);
       return;
     }
     std::optional<time_t> staleSince;
-    if (failed && now - lastGoodAt_ > kStaleAfter) staleSince = lastGoodAt_;
+    if (old) staleSince = lastGoodAt_;
     view_.render(board, now, staleSince, refresh);
+  }
+
+  void renderWithoutBoard(time_t now, Refresh refresh) {
+    if (failed_) {
+      view_.renderNoConnection(now, refresh);
+    } else {
+      view_.renderLoading(now, refresh);
+    }
   }
 
   // A board that was empty when fetched has no Departures to run out of: it waits like any other.
@@ -82,8 +122,13 @@ class BoardController {
   DepartureProvider& provider_;
   BoardView& view_;
   Clock& clock_;
+  JobRunner& runner_;
   std::vector<std::string> platforms_;
-  std::optional<time_t> lastFetchAt_;
+  std::optional<time_t> lastTickAt_;
+  bool fetching_ = false;
+  bool failed_ = false;  // the last answer was an error
+  std::optional<FetchError> error_;
+  unsigned selections_ = 0;
   std::optional<DepartureBoard> lastGood_;
   time_t lastGoodAt_ = 0;
   int renders_ = 0;
