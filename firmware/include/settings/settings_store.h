@@ -27,7 +27,7 @@ class SettingsStore {
   Settings load() const {
     std::optional<std::string> stored = backend_.read();
     if (!stored) return defaults_;
-    SettingsResult result = decodeSettings(*stored, defaults_);
+    SettingsResult result = decodeSettings(*stored);
     if (std::holds_alternative<SettingsError>(result)) return defaults_;
     return std::get<Settings>(result);
   }

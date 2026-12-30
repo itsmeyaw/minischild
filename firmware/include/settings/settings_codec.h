@@ -43,7 +43,7 @@ inline std::string serialize(const JsonDocument& doc) {
 
 }  // namespace settings_codec
 
-inline SettingsResult decodeSettings(std::string_view json, const Settings& stored) {
+inline SettingsResult decodeSettings(std::string_view json) {
   if (json.size() > kMaxSettingsDocumentSize) return SettingsError{"settings over 512 bytes"};
   JsonDocument doc;
   if (deserializeJson(doc, json)) return SettingsError{"settings are not JSON"};
@@ -51,8 +51,8 @@ inline SettingsResult decodeSettings(std::string_view json, const Settings& stor
   if (root.isNull()) return SettingsError{"settings are not an object"};
 
   Settings settings;
+  // Empty until a Station is chosen, which is after the WiFi.
   settings.boardSelection.stationId = root["stationId"] | "";
-  if (settings.boardSelection.stationId.empty()) return SettingsError{"stationId missing or empty"};
   if (!settings_codec::readStrings(root["routeDirectionIds"],
                                    settings.boardSelection.routeDirectionIds)) {
     return SettingsError{"routeDirectionIds must be an array of strings"};
@@ -68,7 +68,6 @@ inline SettingsResult decodeSettings(std::string_view json, const Settings& stor
     return SettingsError{"wifiPassword must be a string"};
   }
   settings.wifiPassword = root["wifiPassword"] | "";
-  if (settings.wifiPassword.empty()) settings.wifiPassword = stored.wifiPassword;
   if (settings.wifiPassword.size() > kMaxWifiPasswordSize) {
     return SettingsError{"wifiPassword over 64 bytes"};
   }
