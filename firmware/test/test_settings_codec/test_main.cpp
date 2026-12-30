@@ -6,11 +6,11 @@
 
 static std::string oversizedDocument() {
   std::string routeDirections;
-  for (int i = 1; i <= 40; i++) {
+  for (int i = 1; i <= 200; i++) {
     routeDirections += "\"ddb:920S" + std::to_string(i) + ": :H:j26\", ";
   }
   return R"({"stationId": "de:09162:2", "routeDirectionIds": [)" + routeDirections +
-         R"("ddb:920S41: :H:j26"], "platforms": [], "wifiSsid": "home"})";
+         R"("ddb:920S201: :H:j26"], "platforms": [], "wifiSsid": "home"})";
 }
 
 static Settings decodeOrFail(const std::string& json) {
