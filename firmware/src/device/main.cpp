@@ -64,9 +64,7 @@ void connect() {
 // Looks for a newer version when it is time, and restarts into an installed one.
 void runUpdates() {
   const time_t now = systemClock.now();
-  // Not on trial: the version to go back to would be written over.
-  const bool mayStart = clockIsSet(now) && WiFi.status() == WL_CONNECTED &&
-                        !setupScreens->isOpen() && !trial.onTrial();
+  const bool mayStart = clockIsSet(now) && WiFi.status() == WL_CONNECTED && !setupScreens->isOpen();
   updater->tick(now, mayStart, esp_random());
   const UpdateStatus status = updater->status();
   if (updateLogged != status.state) {
@@ -117,7 +115,7 @@ void setup() {
   controller.emplace(setupDepartureProvider(settings.boardSelection), view, systemClock, *runner,
                      settings.boardSelection.platforms);
   updater.emplace(updateSource, *runner,
-                  Firmware{FIRMWARE_VERSION, *kUpdatePublicKey != '\0', undone});
+                  Firmware{FIRMWARE_VERSION, *kUpdatePublicKey != '\0', undone, trial.onTrial()});
   setupScreens.emplace(SetupServices{setupLookups(), *runner, *wifi, settingsStore, systemClock,
                                      backlight, *updater},
                        *controller, view);
@@ -128,7 +126,7 @@ void setup() {
 
 void loop() {
   connect();
-  if (trial.onTrial() && WiFi.status() == WL_CONNECTED) trial.confirm();
+  if (trial.tick(WiFi.status() == WL_CONNECTED)) updater->kept();
   runner->poll();
   if (clockIsSet(systemClock.now()) && !setupScreens->isFirstStart()) {
     if (const std::optional<FetchError> error = controller->tick()) {
