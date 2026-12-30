@@ -1,6 +1,11 @@
 .pio/
+__pycache__/
 firmware/include/config.h
 .worktrees/
+
+# Only the public key for updates belongs here, never the private one (see README).
+*.pem
+!/firmware/update_public_key.pem
 
 # The virtual parts of esp-emu
 firmware/emulator/target/
