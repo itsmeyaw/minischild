@@ -105,6 +105,22 @@ lv_obj_t* scrollList(lv_obj_t* parent, const lv_area_t& area) {
   return list;
 }
 
+lv_obj_t* settingRow(lv_obj_t* list, int32_t index, std::function<void()> tapped) {
+  lv_obj_t* row = tappable(list, areaOf(0, index * kSettingRowHeight, kWidth, kSettingRowHeight),
+                           std::move(tapped));
+  fill(box(row, areaOf(kTextLeft, 0, kTextRight - kTextLeft, 1)), kLine);
+  return row;
+}
+
+void textButton(lv_obj_t* parent, const lv_point_t& at, const Style& style, const std::string& text,
+                std::function<void()> tapped) {
+  lv_obj_t* button = tappable(parent, areaOf(at.x, at.y, 120, 44), std::move(tapped));
+  lv_obj_t* face = box(button, areaOf(0, 4, 120, 36));
+  fill(face, kKey);
+  lv_obj_set_style_radius(face, 6, LV_PART_MAIN);
+  label(face, style, text, (120 - textWidth(text, style.font)) / 2, 25);
+}
+
 void backButton(lv_obj_t* parent, std::function<void()> back) {
   icon(tappable(parent, areaOf(0, 4, 48, 44), std::move(back)), Icon::Back, 12, 10, kDim);
 }

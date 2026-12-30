@@ -11,6 +11,7 @@
 #include "board/clock.h"
 #include "board/connection_watchdog.h"
 #include "config.h"
+#include "device/arduino_wifi.h"
 #include "device/keep_wifi.h"
 #include "settings/nvs_settings_backend.h"
 #include "settings/settings_store.h"
@@ -26,6 +27,7 @@ constexpr unsigned long kLogMemoryEvery = 60UL * 1000;
 SystemClock systemClock;
 NvsSettingsBackend settingsBackend;
 std::optional<ThreadRunner> runner;  // made in setup(), its thread needs the scheduler
+std::optional<ArduinoWifi> wifi;     // made in setup(), the WiFi needs it too
 std::optional<BoardController> controller;
 std::optional<SetupScreens> setupScreens;
 ConnectionWatchdog watchdog;
@@ -36,7 +38,8 @@ std::optional<unsigned long> memoryLoggedAt;
 void connect() {
   // A restart would lose the Departures on screen, which stay useful without WiFi, or what the
   // owner is doing on a setup screen.
-  keepWifi(watchdog, !controller->hasBoard() && !setupScreens->isOpen());
+  keepWifi(watchdog, setupScreens->keepsNetwork(),
+           !controller->hasBoard() && !setupScreens->isOpen());
   // Asked for only now: asked without a network, the next try can be minutes away.
   if (!timeRequested && WiFi.status() == WL_CONNECTED) {
     configTzTime(kMunichTimeZone, "pool.ntp.org", "time.nist.gov");
@@ -69,13 +72,13 @@ void setup() {
   TouchscreenBoardView& view = setupBoardView();
   TouchscreenBoardView::renderStarting();
   lv_timer_handler();
-  WiFi.mode(WIFI_STA);
-  // Not the stored network: nothing on the Device changes it yet, so config.h must stay in charge.
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  wifi.emplace();
+  wifi->use(settings.wifiSsid, settings.wifiPassword);
   runner.emplace();
   controller.emplace(setupDepartureProvider(settings.boardSelection), view, systemClock, *runner,
                      settings.boardSelection.platforms);
-  setupScreens.emplace(setupLookups(), *runner, settingsStore, *controller, view);
+  setupScreens.emplace(SetupServices{setupLookups(), *runner, *wifi, settingsStore}, *controller,
+                       view);
 }
 
 void loop() {
