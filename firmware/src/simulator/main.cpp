@@ -1,5 +1,5 @@
-// The Device's screens in a window on the Mac, with live MVV Departures and Station search. The
-// mouse is the finger.
+// The Device's screens in a window on the Mac, with live MVV Departures and Station search, and
+// made-up WiFi networks. The mouse is the finger.
 #include <SDL.h>
 #include <curl/curl.h>
 #include <lvgl.h>
@@ -33,14 +33,23 @@ int catchClose(void* closed, SDL_Event* event) {
   return close ? 0 : 1;
 }
 
-// argument is the Station for this run only; without it, the saved one is shown.
-void run(const std::optional<std::string>& argument) {
+// The networks of the WiFi screens. None is real: the requests use the Mac's own connection.
+void addNetworks(FakeWifi& wifi) {
+  wifi.networks = {{"Home", -45, WifiSecurity::Password},
+                   {"Cafe", -60, WifiSecurity::Open},
+                   {"Neighbour", -75, WifiSecurity::Password}};
+  wifi.passwords = {{"Home", "mypassword"}, {"Neighbour", "not-yours"}};
+}
+
+// argument is the Station for this run only; "" shows the saved one, or starts the first setup.
+void run(const std::string& argument) {
   FileSettingsBackend file("simulator-settings.json");
-  // A stored document needs a WiFi network, which the Mac has no use for.
-  SettingsStore settings(file,
-                         Settings{{stationArgument({}).value_or(""), {}, {}}, "simulator", ""});
-  BoardSelection selection = settings.load().boardSelection;
-  if (argument) selection = {*argument, {}, {}};
+  // With a Station given, an empty file counts as set up.
+  const Settings givenStation{{argument, {}, {}}, "Home", "mypassword"};
+  SettingsStore settings(file, argument.empty() ? Settings{} : givenStation);
+  const Settings stored = settings.load();
+  BoardSelection selection = stored.boardSelection;
+  if (!argument.empty()) selection = {argument, {}, {}};
 
   lv_init();
   lv_display_t* window = lv_sdl_window_create(480, 320);
@@ -56,13 +65,17 @@ void run(const std::optional<std::string>& argument) {
   TouchscreenBoardView view;
   SystemClock clock;
   FakeWifi wifi;
+  addNetworks(wifi);
+  wifi.use(stored.wifiSsid, stored.wifiPassword);
   ThreadRunner runner;  // after what its jobs use, so that it is destroyed before them
   BoardController controller(provider, view, clock, runner, selection.platforms);
   SetupScreens setup({lookups, runner, wifi, settings}, controller, view);
   while (!closed) {
     runner.poll();
-    if (const std::optional<FetchError> error = controller.tick()) {
-      std::fprintf(stderr, "%s\n", error->message.c_str());
+    if (!setup.isFirstStart()) {
+      if (const std::optional<FetchError> error = controller.tick()) {
+        std::fprintf(stderr, "%s\n", error->message.c_str());
+      }
     }
     lv_timer_handler();
     if (const std::optional<FetchError> error = setup.takeError()) {
@@ -84,14 +97,14 @@ int main(int argc, char** argv) {
     if (!stationId) {
       std::fputs(
           "Usage: pio run -e simulator -t exec [-a <Station ID>]\n"
-          "Without -a it shows the Station last chosen, or de:09162:2, Marienplatz.\n",
+          "Without -a it shows the Station last chosen, or starts with the first setup.\n",
           stderr);
       return 2;
     }
     setenv("TZ", kMunichTimeZone, 1);
     tzset();
     curl_global_init(CURL_GLOBAL_DEFAULT);
-    run(argc > 1 ? stationId : std::nullopt);
+    run(*stationId);
     curl_global_cleanup();
   } catch (...) {
     std::fputs("The simulator stopped on an unexpected error.\n", stderr);
